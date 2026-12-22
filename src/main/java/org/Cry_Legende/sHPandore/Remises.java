@@ -94,9 +94,12 @@ final class Remises {
     void recuperer(Player p) {
         UUID joueur = p.getUniqueId();
         String nom = p.getName();
+        // Une partie en cours sur ce serveur écrit sa propre ligne : elle n'est pas une partie interrompue. Lu avant l'envoi
+        // au fil de la base (un seul fil, dans l'ordre) : une partie commencée après passe après cette lecture.
+        boolean enJeu = plugin.parties().session(joueur) != null;
         plugin.enBase(() -> {
             Base base = plugin.base();
-            Base.Partie partie = base.lirePartie(joueur);
+            Base.Partie partie = enJeu ? null : base.lirePartie(joueur);
             if (partie != null) {
                 if (Parties.EN_COURS.equals(partie.etat())) {
                     Pot.Contenu c = Pot.lire(partie.contenu());

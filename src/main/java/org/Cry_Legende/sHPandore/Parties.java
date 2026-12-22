@@ -91,7 +91,8 @@ final class Parties {
                 case JEU -> clicJeu(p, s, slot);
                 case GAGNOTTE -> {
                     int retour = e.getInventory().getSize() - 5;
-                    if (slot == retour) {
+                    // seulement depuis l'écran de la gagnotte en cours : un clic de plus ne fait pas passer un palier
+                    if (slot == retour && s.phase == Session.Phase.GAGNOTTE) {
                         Reglages.jouer(plugin.reglages().sonNavigation, p);
                         retourGagnotte(p, s);
                     }
@@ -346,9 +347,9 @@ final class Parties {
 
     private void retourGagnotte(Player p, Session s) {
         s.phase = s.avantGagnotte;
-        switch (s.phase) {
-            case GAGNE -> suivant(p, s);
-            default -> plugin.menus().ouvrirJeu(p, s);
+        plugin.menus().ouvrirJeu(p, s);
+        if (s.phase == Session.Phase.GAGNE) {
+            suivant(p, s);
         }
     }
 
@@ -432,7 +433,12 @@ final class Parties {
 
     private void reglerDepart(Session s, boolean synchrone) {
         s.arreterTache();
-        Session.Phase phase = s.phase;
+        if (s.phase == Session.Phase.FIN) {
+            // déjà réglée (remise, annulée ou perdue) pendant que le départ attendait le verrou : rien de plus
+            return;
+        }
+        // l'écran de la gagnotte ne change rien : une partie perdue reste perdue
+        Session.Phase phase = s.phase == Session.Phase.GAGNOTTE ? s.avantGagnotte : s.phase;
         s.phase = Session.Phase.FIN;
         if (phase == Session.Phase.PERDU || phase == Session.Phase.REPRISE) {
             plugin.remises().effacerPartie(s.joueur, synchrone);
