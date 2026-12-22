@@ -231,7 +231,7 @@ final class Menus {
         return item;
     }
 
-    /** Les regroupements de la gagnotte : une entrée par récompense, quantités additionnées, dans l'ordre des gains. */
+    /** Les regroupements de la gagnotte : une entrée par récompense, quantités additionnées, dans l'ordre de config.yml. */
     static List<Session.Gagne> regrouper(Session s) {
         List<Session.Gagne> out = new ArrayList<>();
         outer:
@@ -244,6 +244,7 @@ final class Menus {
             }
             out.add(g);
         }
+        out.sort(java.util.Comparator.comparingInt(g -> g.recompense().ordre));
         return out;
     }
 }

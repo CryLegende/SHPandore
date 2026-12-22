@@ -11,6 +11,8 @@ import java.util.List;
 final class Recompense {
 
     final String id;
+    /** Rang dans config.yml : la gagnotte et les lignes de remise suivent cet ordre. */
+    final int ordre;
     final String nom;
     final Material icone;
     final List<String> description;
@@ -19,9 +21,10 @@ final class Recompense {
     private final int[] quantites;
     private final int[] poids;
 
-    Recompense(String id, String nom, Material icone, List<String> description, List<String> commandes, String ligne,
+    Recompense(String id, int ordre, String nom, Material icone, List<String> description, List<String> commandes, String ligne,
                int[] quantites, int[] poids) {
         this.id = id;
+        this.ordre = ordre;
         this.nom = nom;
         this.icone = icone;
         this.description = description;

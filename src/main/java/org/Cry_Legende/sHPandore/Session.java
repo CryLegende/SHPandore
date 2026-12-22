@@ -70,9 +70,8 @@ final class Session {
     Pot.Contenu pot() {
         Pot.Contenu c = new Pot.Contenu();
         c.palier = gagnes.isEmpty() ? 0 : gagnes.lastKey();
-        for (Gagne g : gagnes.values()) {
-            c.ajouter(g.recompense(), g.quantite());
-        }
+        gagnes.values().stream().sorted(java.util.Comparator.comparingInt(g -> g.recompense().ordre))
+                .forEach(g -> c.ajouter(g.recompense(), g.quantite()));
         return c;
     }
 }

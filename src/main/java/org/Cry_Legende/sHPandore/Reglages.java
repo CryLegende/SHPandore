@@ -242,7 +242,7 @@ final class Reglages {
                     }
                 }
             }
-            out.put(id, new Recompense(id, r.getString("nom", id), icone, r.getStringList("description"),
+            out.put(id, new Recompense(id, out.size(), r.getString("nom", id), icone, r.getStringList("description"),
                     List.copyOf(commandes), r.getString("ligne", ""), quantites, poids));
         }
         for (int p = 1; p <= paliers; p++) {

@@ -21,7 +21,7 @@ class JeuTest {
         int[] w = new int[61];
         java.util.Arrays.fill(q, quantite);
         java.util.Arrays.fill(w, poids);
-        return new Recompense(id, id, Material.STONE, List.of(), List.of("give {joueur} stone {quantite}"), "", q, w);
+        return new Recompense(id, 0, id, Material.STONE, List.of(), List.of("give {joueur} stone {quantite}"), "", q, w);
     }
 
     @Test
