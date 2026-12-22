@@ -1,0 +1,78 @@
+package org.Cry_Legende.sHPandore;
+
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.TreeMap;
+import java.util.UUID;
+
+/** Une partie en cours : où en est le joueur, ce qu'il a gagné, ce que montre son menu. Touché sous le verrou de la session. */
+final class Session {
+
+    enum Phase {
+        /** Le joueur choisit un coffre. */
+        CHOIX,
+        /** Un coffre est cliqué, la récompense se révèle. */
+        REVELATION,
+        /** Le coffre était gagnant : le palier suivant arrive tout seul ou au clic. */
+        GAGNE,
+        /** Le coffre était piégé : arrêter ou payer pour continuer. */
+        PERDU,
+        /** Le menu de la reprise est ouvert. */
+        REPRISE,
+        /** Le menu de la gagnotte est ouvert. */
+        GAGNOTTE,
+        /** Partie finie. */
+        FIN
+    }
+
+    /** Une récompense gagnée à un palier. */
+    record Gagne(Recompense recompense, int quantite) {
+    }
+
+    final UUID joueur;
+    final String nom;
+    /** Partie lancée par le staff : elle ne commence pas le délai du joueur. */
+    final boolean forcee;
+    Phase phase = Phase.CHOIX;
+    /** La phase où le joueur était en ouvrant la gagnotte. */
+    Phase avantGagnotte = Phase.CHOIX;
+    int palier = 1;
+    int victoiresForcees;
+    int reprises;
+    /** La case du coffre cliqué (index 0 à 3) pendant la révélation. */
+    int coffreCliquee = -1;
+    /** Ce que contiennent les quatre coffres après la révélation (null : le coffre piégé), null avant. */
+    Recompense[] coffres;
+    final TreeMap<Integer, Gagne> gagnes = new TreeMap<>();
+    BukkitTask tache;
+    int ticks;
+    /** Le délai du joueur a été commencé par cette partie. */
+    boolean delaiPris;
+    /** Un paiement de reprise attend sa réponse. */
+    boolean paiementEnCours;
+    int clignote;
+
+    Session(UUID joueur, String nom, boolean forcee, int victoiresForcees) {
+        this.joueur = joueur;
+        this.nom = nom;
+        this.forcee = forcee;
+        this.victoiresForcees = victoiresForcees;
+    }
+
+    void arreterTache() {
+        if (tache != null) {
+            tache.cancel();
+            tache = null;
+        }
+    }
+
+    /** La gagnotte regroupée par récompense, dans l'ordre des gains. */
+    Pot.Contenu pot() {
+        Pot.Contenu c = new Pot.Contenu();
+        c.palier = gagnes.isEmpty() ? 0 : gagnes.lastKey();
+        for (Gagne g : gagnes.values()) {
+            c.ajouter(g.recompense(), g.quantite());
+        }
+        return c;
+    }
+}

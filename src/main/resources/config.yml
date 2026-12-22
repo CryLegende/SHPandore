@@ -1,0 +1,190 @@
+# ======================================================================== #
+# SHPandore
+#
+# Plugin : la Boîte de Pandore, un jeu de coffres à jouer une fois par délai (24 heures par défaut). À chaque palier le
+# joueur choisit un coffre parmi quatre : une récompense l'amène au palier suivant, un coffre piégé lui fait perdre toute
+# sa gagnotte. Il peut s'arrêter quand il veut avec le bouton du haut du menu et repart avec ce qu'il a gagné. Tous les
+# « sans-piege.tous-les » paliers, aucun coffre n'est piégé. Les récompenses sont données par des commandes console, une
+# seule fois : une partie interrompue (déconnexion, redémarrage, plantage) est réglée à la connexion suivante.
+#
+# Récompenses (recompenses) : une entrée par récompense, avec
+#   nom, icone, description   Ce que montre le menu ({quantite} : la quantité du palier).
+#   commandes                 Commandes console qui la donnent : {joueur} {quantite}. Une ou plusieurs.
+#   ligne                     Ligne écrite dans le chat à la remise ({quantite}), avant les commandes. Vide quand la
+#                             commande écrit déjà sa propre ligne (clés de SHCrates).
+#   paliers                   Par palier ou tranche (« 1-20 », « 60 ») : quantite (donnée) et poids (part du tirage,
+#                             0 ou absent : ne sort pas à ce palier). Le poids est relatif aux autres récompenses du palier.
+# Chances de gagner (chances-de-gagner) : pourcentage de chance de gagner chaque palier, par tranche. Chaque palier de 1
+# à jeu.paliers doit en avoir une.
+#
+# Reprises (reprises) : payer pour continuer après un coffre piégé. Une entrée par numéro de reprise ou tranche
+# (« 1 » : la première reprise, « 2-3 » : la deuxième et la troisième) avec la monnaie et le prix. Sans entrée, perdre
+# est définitif. Après une reprise payée, le palier est rejoué sans coffre piégé. Les monnaies (monnaies) :
+#   vault        L'argent de Vault.
+#   exp          L'EXP du joueur (points).
+#   commande     Une monnaie lue par un placeholder (solde) et payée par une commande console (paiement), qui doit
+#                lancer « shpandore payment ok {joueur} » si elle a pris la somme, « shpandore payment refus {joueur} »
+#                sinon. Variables : {joueur} {prix}.
+#
+# Commandes :
+#   /pandore                         Ouvre la boîte (aussi /pandora, /pandorabox, /easypandorabox, /epb).
+#   /shpandore reload                Recharge config.yml et messages.yml.
+#   /shpandore play <joueur> [n]     Lance une partie pour un joueur en ligne, sans délai ; n : nombre de paliers
+#                                    gagnants forcés (aussi /pandore play <joueur> [n]).
+#   /shpandore reset <joueur>        Rend au joueur le droit de rejouer tout de suite.
+#   /shpandore payouts <joueur>      Les dernières remises du joueur : numéro, état, date, récompenses.
+#   /shpandore resend <numéro>       Remet une remise dont la livraison a échoué ou s'est perdue.
+#
+# Permissions :
+#   shpandore.use                    Jouer (tout le monde par défaut).
+#   shpandore.admin                  Toutes les sous-commandes (op par défaut).
+#   shpandore.admin.reload, shpandore.admin.play, shpandore.admin.reset, shpandore.admin.payouts,
+#   shpandore.admin.resend, shpandore.admin.payment   Une par sous-commande.
+#
+# Placeholders :
+#   %shpandore_statut%               Le texte du menu : « Cliquez pour ouvrir » ou le temps à attendre (messages.yml,
+#                                    placeholder.disponible et placeholder.attente).
+#   %shpandore_disponible%           oui ou non.
+#   %shpandore_restant%              Le temps à attendre (« 3h12m05s »), vide quand le joueur peut jouer.
+#   %shpandore_restant_secondes%     Le même temps en secondes (0 quand le joueur peut jouer).
+#
+# Fichiers :
+#   config.yml    Ce fichier.
+#   messages.yml  Tous les textes.
+# Un reload valide les deux fichiers avant de les appliquer : si l'un est invalide, rien ne change et le message dit le
+# fichier et l'erreur. base-de-donnees demande un redémarrage.
+# ======================================================================== #
+
+base-de-donnees:
+  hote: localhost
+  port: 3306
+  base: Opale
+  utilisateur: Serveur
+  mot-de-passe: ''
+  # Début du nom des tables (lettres, chiffres et _).
+  prefixe: shpandore_
+  connexions: 2
+
+jeu:
+  # Heures à attendre après le premier choix d'une partie avant de pouvoir rejouer.
+  delai-heures: 24
+  # Secondes après la connexion avant le rappel envoyé à un joueur qui peut jouer. 0 : pas de rappel.
+  rappel-secondes: 120
+  # Dernier palier : le gagner termine la partie.
+  paliers: 60
+  sans-piege:
+    actif: true
+    # Un palier sur N n'a aucun coffre piégé.
+    tous-les: 5
+  revelation:
+    # true : la récompense est montrée tout de suite après le clic sur un coffre.
+    instantanee: false
+    # Ticks (20 par seconde) entre le clic et la révélation.
+    attente-ticks: 60
+    # Ticks entre deux clignotements de la bande d'état pendant l'attente.
+    clignotement-ticks: 5
+    # Ticks pendant lesquels une victoire reste affichée avant le palier suivant (le joueur peut cliquer pour passer).
+    affichage-ticks: 100
+
+chances-de-gagner:
+  "1-5": 80
+  "6-15": 70
+  "16-30": 65
+  "31-50": 50
+  "51-59": 40
+  "60": 25
+
+recompenses:
+  Diamants:
+    nom: "&bDiamant&8(&bs&8) &8| &3x{quantite}"
+    icone: DIAMOND
+    description:
+      - "&8• &fVous récupérerez &3{quantite} &bDiamant&8(&bs&8)&f."
+    commandes:
+      - "give {joueur} diamond {quantite}"
+    ligne: "&8 • &f+{quantite} &bDiamant&8(&bs&8)"
+    paliers:
+      "1-20":
+        quantite: 1
+        poids: 4
+      "21-60":
+        quantite: 3
+        poids: 2
+  Bois:
+    nom: "&dBois &8| &5x{quantite}"
+    icone: OAK_LOG
+    description:
+      - "&8• &fVous récupérerez &5{quantite} &dBois&f."
+    commandes:
+      - "give {joueur} oak_log {quantite}"
+    ligne: "&8 • &f+{quantite} &dBois"
+    paliers:
+      "1-60":
+        quantite: 16
+        poids: 3
+
+reprises:
+  # "1":
+  #   monnaie: shcoins
+  #   prix: 5000
+
+monnaies:
+  shcoins:
+    nom: SHCoins
+    type: vault
+  exp:
+    nom: EXP
+    type: exp
+  # tokens:
+  #   nom: tokens
+  #   type: commande
+  #   solde: "%azlink_money%"
+  #   paiement: "azlink money take {joueur} {prix} Boîte de Pandore, reprise -then shpandore payment ok {joueur} -else shpandore payment refus {joueur}"
+
+menu:
+  titre: "&8&lRécompenses &8| Boîte de Pandore"
+  # Vitres des cases vides : le cadre sur la première et la dernière ligne, l'accent sur celles du milieu.
+  cadre: BLACK_STAINED_GLASS_PANE
+  accent: GRAY_STAINED_GLASS_PANE
+  # Cases du menu de jeu (6 lignes). Une liste s'écrit « 9-18,20,22 ».
+  case-arret: 4
+  case-gagnotte: 40
+  cases-coffres: "19,21,23,25"
+  # Bande d'état : verte après une victoire, rouge après un coffre piégé, jaune à un palier sans piège.
+  cases-etat: "9-18,20,22,24,26-35"
+  # Les cinq dernières récompenses gagnées.
+  cases-gains: "47-51"
+  icone-arret: HONEYCOMB
+  icone-gagnotte: BELL
+  icone-coffre: CHEST
+  icone-piege: BARRIER
+  icone-aucun-gain: YELLOW_STAINED_GLASS_PANE
+  etat-attente: BLACK_STAINED_GLASS_PANE
+  etat-gagne: LIME_STAINED_GLASS_PANE
+  etat-perdu: RED_STAINED_GLASS_PANE
+  etat-sans-piege: YELLOW_STAINED_GLASS_PANE
+  # Le menu de la gagnotte et celui de la reprise.
+  titre-gagnotte: "&8&lBoîte de Pandore &8| Votre gagnotte"
+  titre-reprise: "&8&lBoîte de Pandore &8| Un coffre piégé"
+  icone-retour: PAPER
+  icone-abandon: BARRIER
+  icone-reprise: TOTEM_OF_UNDYING
+  case-abandon: 15
+  case-reprise: 11
+
+sons:
+  # Identifiant Minecraft, volume, hauteur. Vide = aucun son. Ouvrir le menu par la commande est silencieux.
+  clic: "ui.button.click 0.25 1"
+  navigation: "item.book.page_turn 0.8 1"
+  revelation: "entity.arrow.hit 0.5 1"
+  gagne: "entity.player.levelup 0.5 1"
+  perdu: "block.note_block.bass 0.35 0.6"
+  # Quand le joueur repart avec ses gains.
+  fin: "ui.toast.challenge_complete 0.5 1"
+  refus: "entity.villager.no 0.6 1"
+
+reprise:
+  # Première mise en route sur un serveur qui avait déjà des parties : délais et récompenses en attente lus dans ces
+  # fichiers (dossier du plugin), puis renommés en « .importe ». Une seule fois, marquée dans la base.
+  fichier-delais: reprise/delais.json
+  fichier-gains: reprise/gains.json

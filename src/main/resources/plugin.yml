@@ -1,0 +1,62 @@
+name: SHPandore
+version: '${project.version}'
+main: org.Cry_Legende.sHPandore.SHPandore
+api-version: '1.21'
+author: Cry_Legende
+description: La Boîte de Pandore, un jeu de coffres par paliers à rejouer chaque jour pour gagner des récompenses ou tout perdre.
+# Vault : l'argent des reprises. PlaceholderAPI : placeholders du temps d'attente et soldes des monnaies lues par
+# placeholder. SHLogs : journal des parties.
+softdepend:
+  - Vault
+  - PlaceholderAPI
+  - SHLogs
+# Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
+libraries:
+  - com.zaxxer:HikariCP:5.1.0
+  - org.mariadb.jdbc:mariadb-java-client:3.4.1
+
+commands:
+  pandore:
+    description: Ouvre la Boîte de Pandore.
+    usage: /<command>
+    aliases:
+      - pandora
+      - pandorabox
+      - easypandorabox
+      - epb
+  shpandore:
+    description: Administration de la Boîte de Pandore.
+    usage: /<command> <reload|play|reset|payouts|resend>
+
+permissions:
+  shpandore.use:
+    description: Jouer à la Boîte de Pandore.
+    default: true
+  shpandore.admin:
+    description: Toutes les sous-commandes de /shpandore et le lancement d'une partie pour un autre joueur.
+    default: op
+    children:
+      shpandore.admin.reload: true
+      shpandore.admin.play: true
+      shpandore.admin.reset: true
+      shpandore.admin.payouts: true
+      shpandore.admin.resend: true
+      shpandore.admin.payment: true
+  shpandore.admin.reload:
+    description: Recharger les fichiers du plugin.
+    default: op
+  shpandore.admin.play:
+    description: Lancer une partie pour un autre joueur, avec des paliers gagnants forcés.
+    default: op
+  shpandore.admin.reset:
+    description: Rendre à un joueur le droit de rejouer tout de suite.
+    default: op
+  shpandore.admin.payouts:
+    description: Voir les remises de récompenses d'un joueur.
+    default: op
+  shpandore.admin.resend:
+    description: Remettre une récompense dont la remise n'a pas abouti.
+    default: op
+  shpandore.admin.payment:
+    description: Réponse d'un paiement lancé par une reprise (console).
+    default: op
