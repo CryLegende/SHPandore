@@ -22,8 +22,6 @@ commands:
     aliases:
       - pandora
       - pandorabox
-      - easypandorabox
-      - epb
   shpandore:
     description: Administration de la Boîte de Pandore.
     usage: /<command> <reload|play|reset|payouts|resend>
@@ -41,7 +39,6 @@ permissions:
       shpandore.admin.reset: true
       shpandore.admin.payouts: true
       shpandore.admin.resend: true
-      shpandore.admin.payment: true
   shpandore.admin.reload:
     description: Recharger les fichiers du plugin.
     default: op
@@ -56,7 +53,4 @@ permissions:
     default: op
   shpandore.admin.resend:
     description: Remettre une récompense dont la remise n'a pas abouti.
-    default: op
-  shpandore.admin.payment:
-    description: Réponse d'un paiement lancé par une reprise (console).
     default: op

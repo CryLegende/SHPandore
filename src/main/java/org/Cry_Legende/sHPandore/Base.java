@@ -360,6 +360,24 @@ final class Base {
         return out;
     }
 
+    /** Le plus haut palier emporté par chaque joueur, d'après ses remises. */
+    Map<UUID, Integer> chargerRecords() throws SQLException {
+        Map<UUID, Integer> out = new HashMap<>();
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("SELECT joueur, MAX(palier) FROM " + gains
+                     + " WHERE joueur IS NOT NULL AND palier > 0 GROUP BY joueur");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                try {
+                    out.put(UUID.fromString(rs.getString(1)), rs.getInt(2));
+                } catch (IllegalArgumentException ignored) {
+                    // ligne abîmée
+                }
+            }
+        }
+        return out;
+    }
+
     long nombreGains(String origine) throws SQLException {
         try (Connection co = source.getConnection();
              PreparedStatement ps = co.prepareStatement("SELECT COUNT(*) FROM " + gains + " WHERE source = ?")) {

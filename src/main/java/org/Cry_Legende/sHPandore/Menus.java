@@ -101,7 +101,7 @@ final class Menus {
         inv.setItem(r.caseArret, objet(r.iconeArret, t.texte("menu.arret.nom", "palier", palier),
                 lignes(t.liste("menu.arret.lore", "palier", palier)), sansPiege, Math.min(64, s.palier)));
         inv.setItem(r.caseGagnotte, objet(r.iconeGagnotte, t.texte("menu.gagnotte.nom"),
-                lignes(t.liste("menu.gagnotte.lore")), false, 1));
+                lignes(t.liste("menu.gagnotte.lore", "record", record(s))), false, 1));
         dessinerEtat(e);
         dessinerCoffres(e);
         dessinerGains(e);
@@ -133,7 +133,8 @@ final class Menus {
             if (s.coffres == null) {
                 boolean sansPiege = sansPiege(s);
                 e.inventaire.setItem(slot, objet(r.iconeCoffre, t.texte("menu.coffre.nom"),
-                        lignes(t.liste(sansPiege ? "menu.coffre.lore-sans-piege" : "menu.coffre.lore")), false, 1));
+                        lignes(t.liste(sansPiege ? "menu.coffre.lore-sans-piege" : "menu.coffre.lore",
+                                "chance", Integer.toString(sansPiege ? 100 : r.chances[s.palier]))), false, 1));
                 continue;
             }
             boolean choisi = i == s.coffreCliquee;
@@ -170,6 +171,12 @@ final class Menus {
     boolean sansPiege(Session s) {
         Reglages r = plugin.reglages();
         return Jeu.sansPiege(s.palier, s.victoiresForcees, r.sansPiegeActif, r.sansPiegeTousLes);
+    }
+
+    /** « palier 7 », ou le texte de celui qui n'a encore rien emporté. */
+    private String record(Session s) {
+        int palier = plugin.record(s.joueur);
+        return palier > 0 ? t().texte("menu.gagnotte.record", "palier", Integer.toString(palier)) : t().texte("menu.gagnotte.sans-record");
     }
 
     // ---- Objets ----

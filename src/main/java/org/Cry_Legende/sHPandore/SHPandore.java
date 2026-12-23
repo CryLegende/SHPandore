@@ -50,6 +50,8 @@ public final class SHPandore extends JavaPlugin {
     /** Les délais repris dont le joueur n'a pas encore été reconnu, en minuscules. */
     private final Set<String> anciens = ConcurrentHashMap.newKeySet();
     private final Map<UUID, BukkitTask> rappels = new ConcurrentHashMap<>();
+    /** Le plus haut palier que chaque joueur a emporté. */
+    private final Map<UUID, Integer> records = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -80,6 +82,7 @@ public final class SHPandore extends JavaPlugin {
                 aRecevoirNom(a.joueur(), a.nom());
             }
             aRecevoir.addAll(base.chargerParties());
+            records.putAll(base.chargerRecords());
             for (String nom : base.chargerAnciens()) {
                 anciens.add(nom);
             }
@@ -249,6 +252,20 @@ public final class SHPandore extends JavaPlugin {
 
     void ancien(String nom) {
         anciens.add(nom.toLowerCase(Locale.ROOT));
+    }
+
+    // ---- Records ----
+
+    /** Le plus haut palier emporté par ce joueur, 0 s'il n'en a pas. */
+    int record(UUID joueur) {
+        return records.getOrDefault(joueur, 0);
+    }
+
+    /** Le joueur repart avec les gains de ce palier : rend son record d'avant. */
+    int emporter(UUID joueur, int palier) {
+        Integer avant = records.get(joueur);
+        records.merge(joueur, palier, Math::max);
+        return avant == null ? 0 : avant;
     }
 
     // ---- Récompenses à recevoir ----

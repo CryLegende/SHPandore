@@ -36,13 +36,13 @@ HikariCP et le pilote MariaDB sont chargés par `libraries:` de `plugin.yml` ; l
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/pandore` | `/pandora`, `/pandorabox`, `/easypandorabox`, `/epb` | Ouvre la Boîte de Pandore, ou rouvre la partie en cours. | `shpandore.use` |
+| `/pandore` | `/pandora`, `/pandorabox` | Ouvre la Boîte de Pandore, ou rouvre la partie en cours. | `shpandore.use` |
 | `/pandore play <joueur> [n]` | — | Lance une partie pour un joueur en ligne, sans délai, avec n paliers gagnants forcés. | `shpandore.admin.play` |
 | `/shpandore reload` | — | Recharge `config.yml` et `messages.yml` ; rien ne change si l'un est invalide. | `shpandore.admin.reload` |
 | `/shpandore play <joueur> [n]` | — | Comme ci-dessus. | `shpandore.admin.play` |
 | `/shpandore reset <joueur>` | — | Rend au joueur le droit de rejouer tout de suite. | `shpandore.admin.reset` |
 | `/shpandore payouts <joueur>` | — | Les dernières remises du joueur : numéro, état, date, récompenses. | `shpandore.admin.payouts` |
-| `/shpandore resend <numéro>` | — | Remet une remise à un joueur connecté (livraison échouée ou perdue). | `shpandore.admin.resend` |
+| `/shpandore resend <numéro>` | — | Remet une remise à un joueur connecté (livraison échouée ou perdue). Une remise déjà donnée demande `confirmer` à la fin. | `shpandore.admin.resend` |
 
 Les sous-commandes de `/shpandore` marchent aussi depuis la console.
 
@@ -57,7 +57,6 @@ Les sous-commandes de `/shpandore` marchent aussi depuis la console.
 | `shpandore.admin.reset` | Rendre le droit de rejouer. | `op` |
 | `shpandore.admin.payouts` | Voir les remises d'un joueur. | `op` |
 | `shpandore.admin.resend` | Remettre une remise. | `op` |
-| `shpandore.admin.payment` | Réponse du paiement d'une reprise (console). | `op` |
 
 ## Placeholders
 
@@ -69,6 +68,7 @@ Lus depuis la mémoire, sûrs depuis n'importe quel fil.
 | `%shpandore_disponible%` | `oui` ou `non`. |
 | `%shpandore_restant%` | Le temps à attendre (« 3h12m05s »), vide quand le joueur peut jouer. |
 | `%shpandore_restant_secondes%` | Le même temps en secondes (0 quand le joueur peut jouer). |
+| `%shpandore_record%` | Le plus haut palier que le joueur a emporté (0 : aucun). |
 
 ## Configuration
 

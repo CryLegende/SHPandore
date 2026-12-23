@@ -47,6 +47,11 @@ final class Remises {
                         return;
                     }
                     livrer(en, numero, pot, "remise.titre", true);
+                    int avant = plugin.emporter(joueur, pot.palier);
+                    if (avant > 0 && pot.palier > avant) {
+                        plugin.textes().envoyer(en, "remise.nouveau-record", "palier", Integer.toString(pot.palier),
+                                "ancien", Integer.toString(avant));
+                    }
                     plugin.journal("partie", nom + " palier " + pot.palier + " : " + resume(pot));
                 }));
     }
@@ -133,6 +138,7 @@ final class Remises {
             plugin.dejaRecu(joueur, nom);
             for (Base.Gain g : prises) {
                 livrer(en, g.id(), Pot.lire(g.contenu()), "remise.titre-recuperee", false);
+                plugin.emporter(joueur, g.palier());
             }
             plugin.journal("partie", nom + " : " + prises.size() + " remise(s) en attente livrée(s)");
         }));

@@ -27,19 +27,20 @@
 #                sinon. Variables : {joueur} {prix}.
 #
 # Commandes :
-#   /pandore                         Ouvre la boîte (aussi /pandora, /pandorabox, /easypandorabox, /epb).
+#   /pandore                         Ouvre la boîte (aussi /pandora, /pandorabox).
 #   /shpandore reload                Recharge config.yml et messages.yml.
 #   /shpandore play <joueur> [n]     Lance une partie pour un joueur en ligne, sans délai ; n : nombre de paliers
 #                                    gagnants forcés (aussi /pandore play <joueur> [n]).
 #   /shpandore reset <joueur>        Rend au joueur le droit de rejouer tout de suite.
 #   /shpandore payouts <joueur>      Les dernières remises du joueur : numéro, état, date, récompenses.
-#   /shpandore resend <numéro>       Remet une remise dont la livraison a échoué ou s'est perdue.
+#   /shpandore resend <numéro>       Remet une remise dont la livraison a échoué ou s'est perdue. Une remise déjà donnée
+#                                    demande « confirmer » à la fin.
 #
 # Permissions :
 #   shpandore.use                    Jouer (tout le monde par défaut).
 #   shpandore.admin                  Toutes les sous-commandes (op par défaut).
 #   shpandore.admin.reload, shpandore.admin.play, shpandore.admin.reset, shpandore.admin.payouts,
-#   shpandore.admin.resend, shpandore.admin.payment   Une par sous-commande.
+#   shpandore.admin.resend           Une par sous-commande.
 #
 # Placeholders :
 #   %shpandore_statut%               Le texte du menu : « Cliquez pour ouvrir » ou le temps à attendre (messages.yml,
@@ -47,6 +48,7 @@
 #   %shpandore_disponible%           oui ou non.
 #   %shpandore_restant%              Le temps à attendre (« 3h12m05s »), vide quand le joueur peut jouer.
 #   %shpandore_restant_secondes%     Le même temps en secondes (0 quand le joueur peut jouer).
+#   %shpandore_record%               Le plus haut palier que le joueur a emporté (0 : aucun).
 #
 # Fichiers :
 #   config.yml    Ce fichier.

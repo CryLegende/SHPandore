@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
@@ -64,7 +65,12 @@ final class Commandes implements TabExecutor {
 
     private void admin(CommandSender sender, String[] args) {
         Textes t = plugin.textes();
-        if (args.length == 0 || !SOUS_COMMANDES.contains(args[0].toLowerCase(Locale.ROOT)) && !args[0].equalsIgnoreCase("payment")) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("payment") && sender instanceof ConsoleCommandSender) {
+            // La réponse du plugin de la monnaie : seule la console la donne, jamais un membre du staff
+            plugin.paiement().reponse(args[2], args[1].equalsIgnoreCase("ok"));
+            return;
+        }
+        if (args.length == 0 || !SOUS_COMMANDES.contains(args[0].toLowerCase(Locale.ROOT))) {
             t.envoyer(sender, "commande.usage", "sous-commandes", String.join("|", permises(sender)));
             return;
         }
@@ -87,11 +93,6 @@ final class Commandes implements TabExecutor {
             case "reset" -> reinitialiser(sender, reste);
             case "payouts" -> remises(sender, reste);
             case "resend" -> remettre(sender, reste);
-            case "payment" -> {
-                if (reste.length == 2) {
-                    plugin.paiement().reponse(reste[1], reste[0].equalsIgnoreCase("ok"));
-                }
-            }
             default -> t.envoyer(sender, "commande.inconnue");
         }
     }
@@ -174,8 +175,7 @@ final class Commandes implements TabExecutor {
                 return;
             }
             t.envoyer(sender, "commande.payouts-titre", "joueur", nom);
-            SimpleDateFormat date = new SimpleDateFormat("dd/MM HH:mm");
-            date.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));
+            SimpleDateFormat date = date();
             for (Base.Gain g : liste) {
                 t.envoyer(sender, "commande.payouts-ligne", "numero", Long.toString(g.id()), "statut", g.statut(),
                         "date", date.format(new Date(g.cree())), "origine", g.source(),
@@ -186,9 +186,10 @@ final class Commandes implements TabExecutor {
 
     private void remettre(CommandSender sender, String[] args) {
         Textes t = plugin.textes();
+        boolean confirme = args.length == 2 && args[1].equalsIgnoreCase(t.texte("commande.mot-confirmer"));
         long numero;
         try {
-            numero = args.length == 1 ? Long.parseLong(args[0]) : -1;
+            numero = args.length == 1 || confirme ? Long.parseLong(args[0]) : -1;
         } catch (NumberFormatException e) {
             numero = -1;
         }
@@ -207,11 +208,37 @@ final class Commandes implements TabExecutor {
                 t.envoyer(sender, "commande.remise-hors-ligne", "joueur", gain.nom());
                 return;
             }
-            plugin.ecrire(() -> plugin.base().statut(n, Base.REMIS, null));
-            plugin.remises().remettre(p, gain);
-            t.envoyer(sender, "commande.remise-renvoyee", "numero", Long.toString(n), "joueur", p.getName());
-            plugin.journal("partie", "remise " + n + " renvoyée à " + p.getName() + " par " + sender.getName());
+            if (Base.REMIS.equals(gain.statut()) && !confirme) {
+                t.envoyer(sender, "commande.remise-deja-donnee", "numero", Long.toString(n), "joueur", gain.nom(),
+                        "date", date().format(new Date(gain.remis())), "mot", t.texte("commande.mot-confirmer"));
+                return;
+            }
+            // Le changement d'état d'abord : deux commandes en même temps, ou la connexion du joueur, ne la donnent qu'une fois
+            plugin.enBase(() -> plugin.base().statut(n, Base.REMIS, gain.statut())).whenComplete((prise, e) -> plugin.surFilPrincipal(() -> {
+                if (e != null) {
+                    t.envoyer(sender, "commande.erreur-base");
+                    plugin.getLogger().log(java.util.logging.Level.WARNING, "resend", e);
+                    return;
+                }
+                if (!prise || !p.isOnline()) {
+                    if (prise) {
+                        plugin.ecrire(() -> plugin.base().statut(n, gain.statut(), Base.REMIS));
+                    }
+                    t.envoyer(sender, prise ? "commande.remise-hors-ligne" : "commande.remise-changee",
+                            "joueur", gain.nom(), "numero", Long.toString(n));
+                    return;
+                }
+                plugin.remises().remettre(p, gain);
+                t.envoyer(sender, "commande.remise-renvoyee", "numero", Long.toString(n), "joueur", p.getName());
+                plugin.journal("partie", "remise " + n + " renvoyée à " + p.getName() + " par " + sender.getName());
+            }));
         }));
+    }
+
+    private static SimpleDateFormat date() {
+        SimpleDateFormat date = new SimpleDateFormat("dd/MM HH:mm");
+        date.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));
+        return date;
     }
 
     /** Un joueur par son nom : connecté, ou déjà vu par le serveur. */
