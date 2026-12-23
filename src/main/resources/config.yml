@@ -3,7 +3,7 @@
 #
 # Plugin : la Boîte de Pandore, un jeu de coffres à jouer une fois par délai (24 heures par défaut). À chaque palier le
 # joueur choisit un coffre parmi quatre : une récompense l'amène au palier suivant, un coffre piégé lui fait perdre toute
-# sa gagnotte. Il peut s'arrêter quand il veut avec le bouton du haut du menu et repart avec ce qu'il a gagné. Tous les
+# sa cagnotte. Il peut s'arrêter quand il veut avec le bouton du haut du menu et repart avec ce qu'il a gagné. Tous les
 # « sans-piege.tous-les » paliers, aucun coffre n'est piégé. Les récompenses sont données par des commandes console, une
 # seule fois : une partie interrompue (déconnexion, redémarrage, plantage) est réglée à la connexion suivante.
 #
@@ -165,8 +165,8 @@ menu:
   etat-gagne: LIME_STAINED_GLASS_PANE
   etat-perdu: RED_STAINED_GLASS_PANE
   etat-sans-piege: YELLOW_STAINED_GLASS_PANE
-  # Le menu de la gagnotte et celui de la reprise.
-  titre-gagnotte: "&8&lBoîte de Pandore &8| Votre gagnotte"
+  # Le menu de la cagnotte et celui de la reprise.
+  titre-gagnotte: "&8&lBoîte de Pandore &8| Votre cagnotte"
   titre-reprise: "&8&lBoîte de Pandore &8| Un coffre piégé"
   icone-retour: PAPER
   icone-abandon: BARRIER

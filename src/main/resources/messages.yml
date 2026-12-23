@@ -89,7 +89,7 @@ menu:
       - ""
       - "&7&o(( &c&oUn coffre piégé et vous perdez tout &8&o))"
   gagnotte:
-    nom: "&6Voir votre gagnotte"
+    nom: "&6Voir votre cagnotte"
     lore:
       - ""
       - "&8&l« &7Les récompenses gagnées pendant"
@@ -123,7 +123,7 @@ menu:
       - "&8&l« &6Il n'y a pas de coffre piégé à ce palier ! &8&l»"
   # La dernière ligne d'un coffre ouvert.
   resultat:
-    gagne: "&8&l« &6Bon choix : récompense ajoutée à votre gagnotte ! &8&l»"
+    gagne: "&8&l« &6Bon choix : récompense ajoutée à votre cagnotte ! &8&l»"
     perdu: "&8&l« &cMauvais choix : c'est perdu ! &8&l»"
     pas-gagne: "&8&l« &7Vous n'avez pas choisi cette récompense. &8&l»"
     pas-piege: "&8&l« &7Vous n'avez pas choisi le coffre piégé. &8&l»"
