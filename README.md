@@ -14,17 +14,17 @@
 
 ## Présentation
 
-Une fois par jour (24 heures après son premier choix, `jeu.delai-heures`), un joueur ouvre la Boîte de Pandore avec `/pandore` : un menu de quatre coffres. À chaque palier il en choisit un. Une récompense l'amène au palier suivant et s'ajoute à sa gagnotte ; un coffre piégé lui fait tout perdre. Il peut s'arrêter à tout moment avec le bouton du haut du menu et repart alors avec sa gagnotte. Il y a 60 paliers (`jeu.paliers`) : plus on monte, plus les lots grossissent et plus les chances baissent. Tous les 5 paliers (`jeu.sans-piege`), aucun coffre n'est piégé. Les chances de gagner (`chances-de-gagner`) et les récompenses de chaque palier (`recompenses`, quantité et poids de tirage par tranche de paliers) se règlent dans `config.yml`.
+Une fois par jour, un joueur ouvre la Boîte de Pandore avec `/pandore` : un menu de quatre coffres. Elle se rouvre pour tout le monde à minuit (`jeu.heure-de-reouverture` et `jeu.fuseau`) ; avec `jeu.reouverture: delai`, elle se rouvre pour chacun un nombre d'heures après son premier choix (`jeu.delai-heures`). À chaque palier il en choisit un. Une récompense l'amène au palier suivant et s'ajoute à sa cagnotte ; un coffre piégé lui fait tout perdre. Il peut s'arrêter à tout moment avec le bouton du haut du menu et repart alors avec sa cagnotte. Il y a 60 paliers (`jeu.paliers`) : plus on monte, plus les lots grossissent et plus les chances baissent. Tous les 5 paliers (`jeu.sans-piege`), aucun coffre n'est piégé. Les chances de gagner (`chances-de-gagner`) et les récompenses de chaque palier (`recompenses`, quantité et poids de tirage par tranche de paliers) se règlent dans `config.yml`.
 
 Les récompenses sont données par des commandes console, une ou plusieurs par récompense, avec `{joueur}` et `{quantite}`. Le menu, les sons et tous les textes se règlent dans `config.yml` et `messages.yml`.
 
-Les récompenses ne sont données qu'une fois. La remise est écrite dans la base avant le départ des commandes ; une partie interrompue (déconnexion, arrêt du serveur, plantage) est réglée à la connexion suivante : la gagnotte est remise, jamais deux fois. Une commande refusée par le serveur marque la remise « ECHEC » et se remet à la main (`/shpandore resend`).
+Les récompenses ne sont données qu'une fois. La remise est écrite dans la base avant le départ des commandes ; une partie interrompue (déconnexion, arrêt du serveur, plantage) est réglée à la connexion suivante : la cagnotte est remise, jamais deux fois. Une commande refusée par le serveur marque la remise « ECHEC » et se remet à la main (`/shpandore resend`).
 
 Après un coffre piégé, `reprises` permet de payer pour continuer (en argent Vault, en EXP, ou dans une monnaie lue par un placeholder et payée par une commande) : le palier est rejoué sans coffre piégé. Sans entrée dans `reprises`, perdre est définitif.
 
 Au premier démarrage, `plugins/SHPandore/reprise/delais.json` et `gains.json`, s'ils existent, sont repris dans la base (délais en cours, récompenses en attente) puis renommés en `.importe`.
 
-Prévu pour : **Opale** (pas encore installé).
+Utilisé sur : **Opale**.
 
 ## Dépendances
 
@@ -68,6 +68,7 @@ Lus depuis la mémoire, sûrs depuis n'importe quel fil.
 | `%shpandore_disponible%` | `oui` ou `non`. |
 | `%shpandore_restant%` | Le temps à attendre (« 3h12m05s »), vide quand le joueur peut jouer. |
 | `%shpandore_restant_secondes%` | Le même temps en secondes (0 quand le joueur peut jouer). |
+| `%shpandore_heure%` | L'heure où la boîte se rouvre : « minuit », « 18 h 30 ». Avec `reouverture: delai`, vide quand le joueur peut jouer. |
 | `%shpandore_record%` | Le plus haut palier que le joueur a emporté (0 : aucun). |
 
 ## Configuration

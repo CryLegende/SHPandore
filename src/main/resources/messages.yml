@@ -44,8 +44,8 @@ commande:
 
 ouverture:
   pas-pret: "&7&l« &c&lSH &8&l» &7La Boîte de Pandore se charge, réessayez dans un instant."
-  # {temps}
-  attente: "&7&l« &c&lSH &8&l» &7La &6Boîte de Pandore &7se rouvre dans &c{temps}&7."
+  # {heure} (« minuit », « 18 h 30 ») {temps}
+  attente: "&7&l« &c&lSH &8&l» &7La &6Boîte de Pandore &7rouvre à &c{heure}&7, dans &c{temps}&7."
 
 partie:
   annulee: "&7&l« &6&lSH &8&l» &7Partie annulée, vous pouvez la relancer tout de suite."

@@ -41,7 +41,7 @@ public final class SHPandore extends JavaPlugin {
     private Paiement paiement;
     private LienPapi papi;
 
-    /** Début du délai de chaque joueur (millisecondes) : lu dans la mémoire, jamais dans la base, à chaque demande. */
+    /** Premier choix de la dernière partie de chaque joueur (millisecondes) : lu dans la mémoire, jamais dans la base. */
     private final Map<UUID, Long> delais = new ConcurrentHashMap<>();
     /** Les joueurs qui ont des récompenses ou une partie interrompue à régler à leur connexion. */
     private final Set<UUID> aRecevoir = ConcurrentHashMap.newKeySet();
@@ -77,7 +77,7 @@ public final class SHPandore extends JavaPlugin {
             YamlConfiguration config = FichierConfig.charger(this, "config.yml", "recompenses", "chances-de-gagner", "reprises", "monnaies");
             base = new Base(config.getConfigurationSection("base-de-donnees"));
             base.creerTables();
-            delais.putAll(base.chargerDelais(System.currentTimeMillis() - reglages.delaiMs));
+            delais.putAll(base.chargerDelais(reglages.reouverture.finies(System.currentTimeMillis())));
             for (Base.Attente a : base.chargerAttentes()) {
                 aRecevoirNom(a.joueur(), a.nom());
             }
@@ -223,16 +223,23 @@ public final class SHPandore extends JavaPlugin {
     // ---- Délais ----
 
     boolean peutJouer(UUID joueur) {
-        Long debut = delais.get(joueur);
-        return debut == null || debut + reglages.delaiMs <= System.currentTimeMillis();
+        return restantSecondes(joueur) == 0;
     }
 
     long restantSecondes(UUID joueur) {
         Long debut = delais.get(joueur);
-        if (debut == null) {
-            return 0;
+        return debut == null ? 0
+                : Math.max(0, (reglages.reouverture.apres(debut) - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    /** L'heure où la boîte se rouvre pour ce joueur (« minuit ») ; vide s'il n'attend pas et que chacun a la sienne. */
+    String heureDeReouverture(UUID joueur) {
+        Reouverture r = reglages.reouverture;
+        Long debut = peutJouer(joueur) ? null : delais.get(joueur);
+        if (debut == null && !r.chaqueJour()) {
+            return "";
         }
-        return Math.max(0, (debut + reglages.delaiMs - System.currentTimeMillis() + 999) / 1000);
+        return r.texte(r.apres(debut == null ? System.currentTimeMillis() : debut));
     }
 
     void commencerDelai(UUID joueur, long debut) {
@@ -298,7 +305,7 @@ public final class SHPandore extends JavaPlugin {
         String minuscules = nom.toLowerCase(Locale.ROOT);
         if (anciens.remove(minuscules)) {
             enBase(() -> base.consommerAncien(minuscules)).whenComplete((debut, e) -> {
-                if (e == null && debut > 0 && debut + reglages.delaiMs > System.currentTimeMillis()) {
+                if (e == null && debut > 0 && reglages.reouverture.apres(debut) > System.currentTimeMillis()) {
                     commencerDelai(id, debut);
                 }
             });

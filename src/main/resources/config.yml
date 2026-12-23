@@ -1,11 +1,12 @@
 # ======================================================================== #
 # SHPandore
 #
-# Plugin : la Boîte de Pandore, un jeu de coffres à jouer une fois par délai (24 heures par défaut). À chaque palier le
-# joueur choisit un coffre parmi quatre : une récompense l'amène au palier suivant, un coffre piégé lui fait perdre toute
-# sa cagnotte. Il peut s'arrêter quand il veut avec le bouton du haut du menu et repart avec ce qu'il a gagné. Tous les
-# « sans-piege.tous-les » paliers, aucun coffre n'est piégé. Les récompenses sont données par des commandes console, une
-# seule fois : une partie interrompue (déconnexion, redémarrage, plantage) est réglée à la connexion suivante.
+# Plugin : la Boîte de Pandore, un jeu de coffres à jouer une fois par jour ; elle se rouvre pour tout le monde à minuit
+# (jeu.reouverture). À chaque palier le joueur choisit un coffre parmi quatre : une récompense l'amène au palier suivant,
+# un coffre piégé lui fait perdre toute sa cagnotte. Il peut s'arrêter quand il veut avec le bouton du haut du menu et
+# repart avec ce qu'il a gagné. Tous les « sans-piege.tous-les » paliers, aucun coffre n'est piégé. Les récompenses sont
+# données par des commandes console, une seule fois : une partie interrompue (déconnexion, redémarrage, plantage) est
+# réglée à la connexion suivante.
 #
 # Récompenses (recompenses) : une entrée par récompense, avec
 #   nom, icone, description   Ce que montre le menu ({quantite} : la quantité du palier).
@@ -48,6 +49,7 @@
 #   %shpandore_disponible%           oui ou non.
 #   %shpandore_restant%              Le temps à attendre (« 3h12m05s »), vide quand le joueur peut jouer.
 #   %shpandore_restant_secondes%     Le même temps en secondes (0 quand le joueur peut jouer).
+#   %shpandore_heure%                L'heure où la boîte se rouvre (« minuit », « 18 h 30 »).
 #   %shpandore_record%               Le plus haut palier que le joueur a emporté (0 : aucun).
 #
 # Fichiers :
@@ -68,6 +70,14 @@ base-de-donnees:
   connexions: 2
 
 jeu:
+  # Quand la boîte se rouvre pour un joueur qui a commencé une partie :
+  #   heure   chaque jour à heure-de-reouverture, la même pour tout le monde (delai-heures ne sert pas) ;
+  #   delai   delai-heures après le premier choix de sa partie (heure-de-reouverture ne sert pas).
+  # Un changement s'applique tout de suite aux joueurs qui attendent.
+  reouverture: heure
+  heure-de-reouverture: "00:00"
+  # Fuseau de cette heure et de celle écrite dans les messages.
+  fuseau: Europe/Paris
   # Heures à attendre après le premier choix d'une partie avant de pouvoir rejouer.
   delai-heures: 24
   # Secondes après la connexion avant le rappel envoyé à un joueur qui peut jouer. 0 : pas de rappel.

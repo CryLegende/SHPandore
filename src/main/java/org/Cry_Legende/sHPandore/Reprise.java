@@ -56,7 +56,7 @@ final class Reprise {
                 JsonObject o = el.getAsJsonObject();
                 String nom = texte(o, "playerName", texte(o, "name", ""));
                 long debut = o.has("time") ? o.get("time").getAsLong() : 0;
-                if (nom.isEmpty() || debut <= 0 || debut + r.delaiMs <= maintenant) {
+                if (nom.isEmpty() || debut <= 0 || r.reouverture.apres(debut) <= maintenant) {
                     ignores++;
                     continue;
                 }

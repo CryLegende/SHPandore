@@ -31,7 +31,7 @@ final class Parties {
 
     // ---- Ouverture ----
 
-    /** /pandore : ouvre la boîte si le délai est passé, rouvre la partie en cours sinon. */
+    /** /pandore : ouvre la boîte si elle s'est rouverte depuis la dernière partie, rouvre la partie en cours sinon. */
     void ouvrir(Player p) {
         Textes t = plugin.textes();
         if (!plugin.pret()) {
@@ -46,7 +46,8 @@ final class Parties {
             return;
         }
         if (!plugin.peutJouer(p.getUniqueId())) {
-            t.envoyer(p, "ouverture.attente", "temps", Nombres.duree(plugin.restantSecondes(p.getUniqueId())));
+            t.envoyer(p, "ouverture.attente", "temps", Nombres.duree(plugin.restantSecondes(p.getUniqueId())),
+                    "heure", plugin.heureDeReouverture(p.getUniqueId()));
             Reglages.jouer(plugin.reglages().sonRefus, p);
             return;
         }

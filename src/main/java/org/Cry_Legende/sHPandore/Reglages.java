@@ -39,7 +39,7 @@ final class Reglages {
     record Reprise(Monnaie monnaie, long prix) {
     }
 
-    final long delaiMs;
+    final Reouverture reouverture;
     final int rappelSecondes;
     final int paliers;
     final boolean sansPiegeActif;
@@ -91,7 +91,7 @@ final class Reglages {
     final String fichierGains;
 
     Reglages(YamlConfiguration c) {
-        delaiMs = (long) Math.max(0, c.getDouble("jeu.delai-heures")) * 3_600_000L;
+        reouverture = Reouverture.lire(c.getConfigurationSection("jeu"));
         rappelSecondes = Math.max(0, c.getInt("jeu.rappel-secondes"));
         paliers = c.getInt("jeu.paliers");
         if (paliers < 1 || paliers > 500) {

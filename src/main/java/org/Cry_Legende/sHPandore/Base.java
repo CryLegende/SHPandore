@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 /**
  * Les tables MariaDB :
  * <ul>
- *     <li>{@code delais} : le début du délai de chaque joueur (le moment de son premier choix) ;</li>
+ *     <li>{@code delais} : le premier choix de la dernière partie de chaque joueur ;</li>
  *     <li>{@code parties} : la partie en cours d'un joueur et sa gagnotte, mise à jour à chaque victoire (une partie
  *     interrompue est réglée à la connexion suivante) ;</li>
  *     <li>{@code gains} : chaque remise de récompenses, une ligne par partie, avec son état ({@code ATTENTE} : à remettre
@@ -113,12 +113,12 @@ final class Base {
 
     // ---- Délais ----
 
-    /** Les délais encore utiles : ceux commencés après {@code depuis} ; les plus vieux sont effacés. */
-    Map<UUID, Long> chargerDelais(long depuis) throws SQLException {
+    /** Les parties qui retiennent encore leur joueur ; celles commencées à {@code finies} ou avant sont effacées. */
+    Map<UUID, Long> chargerDelais(long finies) throws SQLException {
         Map<UUID, Long> out = new HashMap<>();
         try (Connection co = source.getConnection()) {
             try (PreparedStatement del = co.prepareStatement("DELETE FROM " + delais + " WHERE debut <= ?")) {
-                del.setLong(1, depuis);
+                del.setLong(1, finies);
                 del.executeUpdate();
             }
             try (PreparedStatement ps = co.prepareStatement("SELECT joueur, debut FROM " + delais);

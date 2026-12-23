@@ -46,6 +46,7 @@ final class LienPapi extends PlaceholderExpansion {
             case "disponible" -> peut ? "oui" : "non";
             case "restant" -> peut ? "" : Nombres.duree(restant);
             case "restant_secondes" -> Long.toString(restant);
+            case "heure" -> plugin.heureDeReouverture(joueur.getUniqueId());
             case "record" -> Integer.toString(plugin.record(joueur.getUniqueId()));
             default -> null;
         };
