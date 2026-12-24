@@ -22,8 +22,6 @@ Les récompenses ne sont données qu'une fois. La remise est écrite dans la bas
 
 Après un coffre piégé, `reprises` permet de payer pour continuer (en argent Vault, en EXP, ou dans une monnaie lue par un placeholder et payée par une commande) : le palier est rejoué sans coffre piégé. Sans entrée dans `reprises`, perdre est définitif.
 
-Au premier démarrage, `plugins/SHPandore/reprise/delais.json` et `gains.json`, s'ils existent, sont repris dans la base (délais en cours, récompenses en attente) puis renommés en `.importe`.
-
 Utilisé sur : **Opale**.
 
 ## Dépendances

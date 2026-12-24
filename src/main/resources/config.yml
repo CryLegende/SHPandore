@@ -197,9 +197,3 @@ sons:
   # Quand le joueur repart avec ses gains.
   fin: "ui.toast.challenge_complete 0.5 1"
   refus: "entity.villager.no 0.6 1"
-
-reprise:
-  # Première mise en route sur un serveur qui avait déjà des parties : délais et récompenses en attente lus dans ces
-  # fichiers (dossier du plugin), puis renommés en « .importe ». Une seule fois, marquée dans la base.
-  fichier-delais: reprise/delais.json
-  fichier-gains: reprise/gains.json

@@ -46,10 +46,8 @@ public final class SHPandore extends JavaPlugin {
     private final Map<UUID, Long> delais = new ConcurrentHashMap<>();
     /** Les joueurs qui ont des récompenses ou une partie interrompue à régler à leur connexion. */
     private final Set<UUID> aRecevoir = ConcurrentHashMap.newKeySet();
-    /** Les mêmes, connus seulement par leur nom (reprise), en minuscules. */
+    /** Les mêmes, connus seulement par leur nom, en minuscules. */
     private final Set<String> aRecevoirNoms = ConcurrentHashMap.newKeySet();
-    /** Les délais repris dont le joueur n'a pas encore été reconnu, en minuscules. */
-    private final Set<String> anciens = ConcurrentHashMap.newKeySet();
     private final Map<UUID, BukkitTask> rappels = new ConcurrentHashMap<>();
     /** Le plus haut palier que chaque joueur a emporté. */
     private final Map<UUID, Integer> records = new ConcurrentHashMap<>();
@@ -84,15 +82,8 @@ public final class SHPandore extends JavaPlugin {
             }
             aRecevoir.addAll(base.chargerParties());
             records.putAll(base.chargerRecords());
-            for (String nom : base.chargerAnciens()) {
-                anciens.add(nom);
-            }
-            String resume = Reprise.faire(this);
-            if (resume != null) {
-                getLogger().info("Reprise faite : " + resume + ".");
-            }
         } catch (Exception e) {
-            getLogger().log(Level.SEVERE, "Base de données ou reprise en erreur, plugin arrêté", e);
+            getLogger().log(Level.SEVERE, "Base de données en erreur, plugin arrêté", e);
             if (base != null) {
                 base.fermer();
                 base = null;
@@ -257,15 +248,6 @@ public final class SHPandore extends JavaPlugin {
         ecrire(() -> base.supprimerDelai(joueur));
     }
 
-    /** Un délai repris de l'ancien fichier. */
-    void delaiRepris(UUID joueur, long debut) {
-        delais.put(joueur, debut);
-    }
-
-    void ancien(String nom) {
-        anciens.add(nom.toLowerCase(Locale.ROOT));
-    }
-
     // ---- Records ----
 
     /** Le plus haut palier emporté par ce joueur, 0 s'il n'en a pas. */
@@ -306,16 +288,7 @@ public final class SHPandore extends JavaPlugin {
             return;
         }
         UUID id = p.getUniqueId();
-        String nom = p.getName();
-        String minuscules = nom.toLowerCase(Locale.ROOT);
-        if (anciens.remove(minuscules)) {
-            enBase(() -> base.consommerAncien(minuscules)).whenComplete((debut, e) -> {
-                if (e == null && debut > 0 && reglages.reouverture.apres(debut) > System.currentTimeMillis()) {
-                    commencerDelai(id, debut);
-                }
-            });
-        }
-        if (aRecevoir.contains(id) || aRecevoirNoms.contains(minuscules)) {
+        if (aRecevoir.contains(id) || aRecevoirNoms.contains(p.getName().toLowerCase(Locale.ROOT))) {
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 Player en = Bukkit.getPlayer(id);
                 if (en != null) {

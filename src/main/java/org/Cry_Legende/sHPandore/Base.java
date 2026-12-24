@@ -9,7 +9,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,9 +23,8 @@ import java.util.regex.Pattern;
  *     <li>{@code parties} : la partie en cours d'un joueur et sa gagnotte, mise à jour à chaque victoire (une partie
  *     interrompue est réglée à la connexion suivante) ;</li>
  *     <li>{@code gains} : chaque remise de récompenses, une ligne par partie, avec son état ({@code ATTENTE} : à remettre
- *     à la connexion, {@code REMIS} : prise en charge, {@code ECHEC} : une commande a été refusée) ;</li>
- *     <li>{@code anciens} : des délais repris dont le joueur n'a pas encore été reconnu (par son nom) ;</li>
- *     <li>{@code meta} : les repères du plugin (reprises faites).</li>
+ *     à la connexion, {@code REMIS} : prise en charge, {@code ECHEC} : une commande a été refusée, la ligne ne garde que ce
+ *     qui reste à donner).</li>
  * </ul>
  */
 final class Base {
@@ -45,7 +43,7 @@ final class Base {
                 long remis) {
     }
 
-    /** Un joueur qui a des récompenses à recevoir : son identifiant (absent pour une reprise par nom) et son nom. */
+    /** Un joueur qui a des récompenses à recevoir : son identifiant (absent quand seul son nom est connu) et son nom. */
     record Attente(UUID joueur, String nom) {
     }
 
@@ -53,8 +51,6 @@ final class Base {
     private final String delais;
     private final String parties;
     private final String gains;
-    private final String anciens;
-    private final String meta;
 
     Base(ConfigurationSection c) {
         String prefixe = c.getString("prefixe", "shpandore_");
@@ -64,8 +60,6 @@ final class Base {
         this.delais = "`" + prefixe + "delais`";
         this.parties = "`" + prefixe + "parties`";
         this.gains = "`" + prefixe + "gains`";
-        this.anciens = "`" + prefixe + "anciens`";
-        this.meta = "`" + prefixe + "meta`";
         HikariConfig h = new HikariConfig();
         h.setDriverClassName("org.mariadb.jdbc.Driver");
         h.setJdbcUrl("jdbc:mariadb://" + c.getString("hote", "localhost") + ":" + c.getInt("port", 3306) + "/"
@@ -102,12 +96,6 @@ final class Base {
                     + "remis BIGINT NOT NULL DEFAULT 0,"
                     + "INDEX idx_joueur (joueur, statut),"
                     + "INDEX idx_nom (nom, statut))" + TABLE);
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS " + anciens + " ("
-                    + "nom VARCHAR(40) NOT NULL PRIMARY KEY,"
-                    + "debut BIGINT NOT NULL)" + TABLE);
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS " + meta + " ("
-                    + "cle VARCHAR(64) NOT NULL PRIMARY KEY,"
-                    + "valeur VARCHAR(255) NOT NULL)" + TABLE);
         }
     }
 
@@ -232,23 +220,12 @@ final class Base {
         }
     }
 
-    /** Écrit une remise d'un joueur qui n'a peut-être pas encore été reconnu (reprise par nom : joueur nul). */
-    long ajouterGain(UUID joueur, String nom, String origine, int palier, String contenu, String statut) throws SQLException {
-        try (Connection co = source.getConnection()) {
-            return insererGain(co, joueur, nom, origine, palier, contenu, statut);
-        }
-    }
-
     private long insererGain(Connection co, UUID joueur, String nom, String origine, int palier, String contenu,
                              String statut) throws SQLException {
         try (PreparedStatement ps = co.prepareStatement("INSERT INTO " + gains
                 + " (joueur, nom, source, palier, contenu, statut, cree, remis) VALUES (?,?,?,?,?,?,?,?)",
                 Statement.RETURN_GENERATED_KEYS)) {
-            if (joueur == null) {
-                ps.setNull(1, Types.CHAR);
-            } else {
-                ps.setString(1, joueur.toString());
-            }
+            ps.setString(1, joueur.toString());
             ps.setString(2, nom);
             ps.setString(3, origine);
             ps.setInt(4, palier);
@@ -265,7 +242,7 @@ final class Base {
     }
 
     /**
-     * Prend en charge les remises en attente d'un joueur (par son identifiant, ou par son nom pour une reprise) : chacune
+     * Prend en charge les remises en attente d'un joueur (par son identifiant, ou par son nom quand lui seul est connu) : chacune
      * passe à {@code REMIS} d'un seul coup, seul celui qui la voit passer la reçoit. Rend les remises prises.
      */
     List<Gain> reclamer(UUID joueur, String nom) throws SQLException {
@@ -398,16 +375,6 @@ final class Base {
         return out;
     }
 
-    long nombreGains(String origine) throws SQLException {
-        try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("SELECT COUNT(*) FROM " + gains + " WHERE source = ?")) {
-            ps.setString(1, origine);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getLong(1) : 0;
-            }
-        }
-    }
-
     /** Ceux qui ont des remises en attente. */
     List<Attente> chargerAttentes() throws SQLException {
         List<Attente> out = new ArrayList<>();
@@ -430,74 +397,6 @@ final class Base {
             }
         }
         return out;
-    }
-
-    // ---- Reprise des délais par nom ----
-
-    void ecrireAncien(String nomMinuscule, long debut) throws SQLException {
-        try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("INSERT INTO " + anciens + " (nom, debut) VALUES (?,?)"
-                     + " ON DUPLICATE KEY UPDATE debut = GREATEST(debut, VALUES(debut))")) {
-            ps.setString(1, nomMinuscule);
-            ps.setLong(2, debut);
-            ps.executeUpdate();
-        }
-    }
-
-    /** Le délai repris pour ce nom (0 s'il n'y en a pas), effacé. */
-    long consommerAncien(String nomMinuscule) throws SQLException {
-        try (Connection co = source.getConnection()) {
-            long debut = 0;
-            try (PreparedStatement ps = co.prepareStatement("SELECT debut FROM " + anciens + " WHERE nom = ?")) {
-                ps.setString(1, nomMinuscule);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        debut = rs.getLong(1);
-                    }
-                }
-            }
-            if (debut > 0) {
-                try (PreparedStatement ps = co.prepareStatement("DELETE FROM " + anciens + " WHERE nom = ?")) {
-                    ps.setString(1, nomMinuscule);
-                    ps.executeUpdate();
-                }
-            }
-            return debut;
-        }
-    }
-
-    List<String> chargerAnciens() throws SQLException {
-        List<String> out = new ArrayList<>();
-        try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("SELECT nom FROM " + anciens);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                out.add(rs.getString(1));
-            }
-        }
-        return out;
-    }
-
-    // ---- Repères ----
-
-    String meta(String cle) throws SQLException {
-        try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("SELECT valeur FROM " + meta + " WHERE cle = ?")) {
-            ps.setString(1, cle);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getString(1) : null;
-            }
-        }
-    }
-
-    void meta(String cle, String valeur) throws SQLException {
-        try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("INSERT INTO " + meta + " (cle, valeur) VALUES (?,?)"
-                     + " ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)")) {
-            ps.setString(1, cle);
-            ps.setString(2, valeur);
-            ps.executeUpdate();
-        }
     }
 
     void fermer() {
