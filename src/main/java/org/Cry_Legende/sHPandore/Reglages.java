@@ -1,6 +1,9 @@
 package org.Cry_Legende.sHPandore;
 
+import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -10,26 +13,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Logger;
 
-/** Les réglages de config.yml (hors base de données, lue une fois au démarrage). Rien ne change si le fichier est invalide. */
+/**
+ * Les réglages de config.yml. Rien ne change si le fichier est invalide. Un nom d'objet ou de son inconnu (faute de frappe,
+ * nom changé par une version du jeu) n'arrête pas le jeu : il est dit dans la console, l'objet du jar le remplace et le son
+ * ne se joue pas.
+ */
 final class Reglages {
 
-    record Son(String nom, float volume, float hauteur) {
-
-        static Son lire(String texte) {
-            if (texte == null || texte.isBlank()) {
-                return null;
-            }
-            String[] m = texte.trim().split("\\s+");
-            try {
-                return new Son(m[0], m.length > 1 ? Float.parseFloat(m[1]) : 1f, m.length > 2 ? Float.parseFloat(m[2]) : 1f);
-            } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("son invalide : " + texte);
-            }
-        }
+    record Son(Sound son, float volume, float hauteur) {
 
         void jouer(Player p) {
-            p.playSound(p.getLocation(), nom, volume, hauteur);
+            p.playSound(p.getLocation(), son, volume, hauteur);
         }
     }
 
@@ -87,10 +83,8 @@ final class Reglages {
     final Son sonFin;
     final Son sonRefus;
 
-    final String fichierDelais;
-    final String fichierGains;
-
-    Reglages(YamlConfiguration c) {
+    Reglages(YamlConfiguration c, Logger log) {
+        baseDeDonnees = c.getConfigurationSection("base-de-donnees");
         reouverture = Reouverture.lire(c.getConfigurationSection("jeu"));
         rappelSecondes = Math.max(0, c.getInt("jeu.rappel-secondes"));
         paliers = c.getInt("jeu.paliers");
@@ -104,15 +98,15 @@ final class Reglages {
         clignotementTicks = Math.max(1, c.getInt("jeu.revelation.clignotement-ticks"));
         affichageTicks = Math.max(1, c.getInt("jeu.revelation.affichage-ticks"));
         chances = lireChances(c.getConfigurationSection("chances-de-gagner"), paliers);
-        recompenses = lireRecompenses(c.getConfigurationSection("recompenses"), paliers);
+        recompenses = lireRecompenses(c.getConfigurationSection("recompenses"), paliers, log);
         Map<String, Monnaie> monnaies = lireMonnaies(c.getConfigurationSection("monnaies"));
         reprises = lireReprises(c.getConfigurationSection("reprises"), monnaies, paliers);
 
         titre = c.getString("menu.titre");
         titreGagnotte = c.getString("menu.titre-gagnotte");
         titreReprise = c.getString("menu.titre-reprise");
-        cadre = materiau(c, "menu.cadre");
-        accent = materiau(c, "menu.accent");
+        cadre = materiau(c, "menu.cadre", log);
+        accent = materiau(c, "menu.accent", log);
         caseArret = c.getInt("menu.case-arret");
         caseGagnotte = c.getInt("menu.case-gagnotte");
         casesCoffres = Tranches.liste(c.getString("menu.cases-coffres"), "menu.cases-coffres");
@@ -132,34 +126,31 @@ final class Reglages {
         }
         verifierCase(caseArret, "menu.case-arret");
         verifierCase(caseGagnotte, "menu.case-gagnotte");
-        iconeArret = materiau(c, "menu.icone-arret");
-        iconeGagnotte = materiau(c, "menu.icone-gagnotte");
-        iconeCoffre = materiau(c, "menu.icone-coffre");
-        iconePiege = materiau(c, "menu.icone-piege");
-        iconeAucunGain = materiau(c, "menu.icone-aucun-gain");
-        etatAttente = materiau(c, "menu.etat-attente");
-        etatGagne = materiau(c, "menu.etat-gagne");
-        etatPerdu = materiau(c, "menu.etat-perdu");
-        etatSansPiege = materiau(c, "menu.etat-sans-piege");
-        iconeRetour = materiau(c, "menu.icone-retour");
-        iconeAbandon = materiau(c, "menu.icone-abandon");
-        iconeReprise = materiau(c, "menu.icone-reprise");
+        iconeArret = materiau(c, "menu.icone-arret", log);
+        iconeGagnotte = materiau(c, "menu.icone-gagnotte", log);
+        iconeCoffre = materiau(c, "menu.icone-coffre", log);
+        iconePiege = materiau(c, "menu.icone-piege", log);
+        iconeAucunGain = materiau(c, "menu.icone-aucun-gain", log);
+        etatAttente = materiau(c, "menu.etat-attente", log);
+        etatGagne = materiau(c, "menu.etat-gagne", log);
+        etatPerdu = materiau(c, "menu.etat-perdu", log);
+        etatSansPiege = materiau(c, "menu.etat-sans-piege", log);
+        iconeRetour = materiau(c, "menu.icone-retour", log);
+        iconeAbandon = materiau(c, "menu.icone-abandon", log);
+        iconeReprise = materiau(c, "menu.icone-reprise", log);
         caseAbandon = c.getInt("menu.case-abandon");
         caseReprise = c.getInt("menu.case-reprise");
         if (caseAbandon < 0 || caseAbandon > 26 || caseReprise < 0 || caseReprise > 26) {
             throw new IllegalArgumentException("menu.case-abandon et menu.case-reprise : entre 0 et 26 (menu de 3 lignes)");
         }
 
-        sonClic = Son.lire(c.getString("sons.clic"));
-        sonNavigation = Son.lire(c.getString("sons.navigation"));
-        sonRevelation = Son.lire(c.getString("sons.revelation"));
-        sonGagne = Son.lire(c.getString("sons.gagne"));
-        sonPerdu = Son.lire(c.getString("sons.perdu"));
-        sonFin = Son.lire(c.getString("sons.fin"));
-        sonRefus = Son.lire(c.getString("sons.refus"));
-
-        fichierDelais = c.getString("reprise.fichier-delais", "");
-        fichierGains = c.getString("reprise.fichier-gains", "");
+        sonClic = son(c, "sons.clic", log);
+        sonNavigation = son(c, "sons.navigation", log);
+        sonRevelation = son(c, "sons.revelation", log);
+        sonGagne = son(c, "sons.gagne", log);
+        sonPerdu = son(c, "sons.perdu", log);
+        sonFin = son(c, "sons.fin", log);
+        sonRefus = son(c, "sons.refus", log);
     }
 
     private static void verifierCase(int i, String ou) {
@@ -168,13 +159,45 @@ final class Reglages {
         }
     }
 
-    private static Material materiau(YamlConfiguration c, String chemin) {
-        String nom = c.getString(chemin);
-        Material m = nom == null ? null : Material.matchMaterial(nom);
-        if (m == null || m.isAir()) {
-            throw new IllegalArgumentException(chemin + " : matériau inconnu " + nom);
+    /** L'objet d'une option de config.yml ; celui du jar quand le nom est inconnu ou n'est pas un objet. */
+    private static Material materiau(YamlConfiguration c, String chemin, Logger log) {
+        Material m = icone(c.getString(chemin), log, chemin);
+        if (m == null) {
+            Configuration jar = c.getDefaults();
+            m = jar == null ? null : icone(jar.getString(chemin), null, chemin);
         }
-        return m;
+        return m == null ? Material.PAPER : m;
+    }
+
+    /** Un nom d'objet de config.yml, null (et un avertissement) quand il ne peut pas s'afficher dans un menu. */
+    private static Material icone(String nom, Logger log, String chemin) {
+        Material m = NomsJeu.materiau(nom, log, "config.yml, " + chemin);
+        boolean vide = nom == null || nom.isBlank();
+        if (log != null && (vide || m != null && !affichable(m))) {
+            log.warning("config.yml, " + chemin + " : " + (vide ? "aucun objet" : "« " + nom + " » n'est pas un objet")
+                    + ", il faut le nom d'un objet du jeu.");
+        }
+        return m != null && affichable(m) ? m : null;
+    }
+
+    private static boolean affichable(Material m) {
+        return m.isItem() && !m.isAir();
+    }
+
+    /** « identifiant volume hauteur » ; null (aucun son) quand l'option est vide ou le son inconnu. */
+    private static Son son(YamlConfiguration c, String chemin, Logger log) {
+        String texte = c.getString(chemin);
+        if (texte == null || texte.isBlank()) {
+            return null;
+        }
+        String[] m = texte.trim().split("\\s+");
+        Sound son = NomsJeu.son(m[0], log, "config.yml, " + chemin);
+        try {
+            return son == null ? null
+                    : new Son(son, m.length > 1 ? Float.parseFloat(m[1]) : 1f, m.length > 2 ? Float.parseFloat(m[2]) : 1f);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(chemin + " : « identifiant volume hauteur » attendu (" + texte + ")");
+        }
     }
 
     private static int[] lireChances(ConfigurationSection s, int paliers) {
@@ -200,7 +223,7 @@ final class Reglages {
         return chances;
     }
 
-    private static Map<String, Recompense> lireRecompenses(ConfigurationSection s, int paliers) {
+    private static Map<String, Recompense> lireRecompenses(ConfigurationSection s, int paliers, Logger log) {
         Map<String, Recompense> out = new LinkedHashMap<>();
         if (s == null) {
             throw new IllegalArgumentException("recompenses : aucune récompense");
@@ -211,10 +234,7 @@ final class Reglages {
             if (r == null) {
                 throw new IllegalArgumentException(ou + " : une récompense attendue");
             }
-            Material icone = Material.matchMaterial(r.getString("icone", ""));
-            if (icone == null || icone.isAir()) {
-                throw new IllegalArgumentException(ou + ".icone : matériau inconnu " + r.getString("icone"));
-            }
+            Material icone = icone(r.getString("icone"), log, ou + ".icone");
             List<String> commandes = new ArrayList<>();
             if (r.isList("commandes")) {
                 commandes.addAll(r.getStringList("commandes"));
@@ -242,7 +262,7 @@ final class Reglages {
                     }
                 }
             }
-            out.put(id, new Recompense(id, out.size(), r.getString("nom", id), icone, r.getStringList("description"),
+            out.put(id, new Recompense(id, out.size(), r.getString("nom", id), icone == null ? Material.PAPER : icone, r.getStringList("description"),
                     List.copyOf(commandes), r.getString("ligne", ""), quantites, poids));
         }
         for (int p = 1; p <= paliers; p++) {

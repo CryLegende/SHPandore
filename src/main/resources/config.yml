@@ -56,7 +56,10 @@
 #   config.yml    Ce fichier.
 #   messages.yml  Tous les textes.
 # Un reload valide les deux fichiers avant de les appliquer : si l'un est invalide, rien ne change et le message dit le
-# fichier et l'erreur. base-de-donnees demande un redémarrage.
+# fichier et l'erreur. Une partie déjà commencée finit avec les réglages qu'elle avait. base-de-donnees demande un
+# redémarrage.
+# Un nom d'objet ou de son que le jeu ne connaît pas est dit dans la console et n'arrête rien : l'objet d'usine s'affiche à
+# sa place (une feuille de papier pour une récompense), le son ne se joue pas.
 # ======================================================================== #
 
 base-de-donnees:

@@ -171,7 +171,8 @@ public final class SHPandore extends JavaPlugin {
     /** Lit config.yml et messages.yml ; rien ne change si l'un est invalide. Rend l'erreur ou null. */
     private String lireFichiers() {
         try {
-            Reglages r = new Reglages(FichierConfig.charger(this, "config.yml", "recompenses", "chances-de-gagner", "reprises", "monnaies"));
+            Reglages r = new Reglages(FichierConfig.charger(this, "config.yml", "recompenses", "chances-de-gagner", "reprises",
+                    "monnaies"), getLogger());
             Textes t = new Textes(FichierConfig.charger(this, "messages.yml"));
             this.reglages = r;
             this.textes = t;
