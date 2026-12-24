@@ -8,18 +8,18 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.TimeZone;
 import java.util.UUID;
 
 /** /pandore (les joueurs) et /shpandore (le staff, aussi depuis la console). */
 final class Commandes implements TabExecutor {
 
     private static final List<String> SOUS_COMMANDES = List.of("reload", "play", "reset", "payouts", "resend");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final SHPandore plugin;
 
@@ -67,11 +67,22 @@ final class Commandes implements TabExecutor {
         Textes t = plugin.textes();
         if (args.length == 3 && args[0].equalsIgnoreCase("payment") && sender instanceof ConsoleCommandSender) {
             // La réponse du plugin de la monnaie : seule la console la donne, jamais un membre du staff
-            plugin.paiement().reponse(args[2], args[1].equalsIgnoreCase("ok"));
+            boolean ok = args[1].equalsIgnoreCase("ok");
+            if (!plugin.paiement().reponse(args[2], ok) && ok) {
+                // réponse arrivée trop tard, ou joueur parti : la somme est prise et sa partie est finie
+                String message = args[2] + " a payé une reprise alors que sa partie n'attendait plus : somme à lui rendre";
+                plugin.getLogger().warning(message);
+                plugin.journal("partie", message);
+            }
             return;
         }
         if (args.length == 0 || !SOUS_COMMANDES.contains(args[0].toLowerCase(Locale.ROOT))) {
-            t.envoyer(sender, "commande.usage", "sous-commandes", String.join("|", permises(sender)));
+            List<String> permises = permises(sender);
+            if (permises.isEmpty()) {
+                t.envoyer(sender, "commande.permission");
+            } else {
+                t.envoyer(sender, "commande.usage", "sous-commandes", String.join("|", permises));
+            }
             return;
         }
         String sous = args[0].toLowerCase(Locale.ROOT);
@@ -175,10 +186,9 @@ final class Commandes implements TabExecutor {
                 return;
             }
             t.envoyer(sender, "commande.payouts-titre", "joueur", nom);
-            SimpleDateFormat date = date();
             for (Base.Gain g : liste) {
                 t.envoyer(sender, "commande.payouts-ligne", "numero", Long.toString(g.id()), "statut", g.statut(),
-                        "date", date.format(new Date(g.cree())), "origine", g.source(),
+                        "date", date(g.cree()), "origine", g.source(),
                         "lots", Remises.resume(Pot.lire(g.contenu())));
             }
         }));
@@ -210,7 +220,7 @@ final class Commandes implements TabExecutor {
             }
             if (Base.REMIS.equals(gain.statut()) && !confirme) {
                 t.envoyer(sender, "commande.remise-deja-donnee", "numero", Long.toString(n), "joueur", gain.nom(),
-                        "date", date().format(new Date(gain.remis())), "mot", t.texte("commande.mot-confirmer"));
+                        "date", date(gain.remis()), "mot", t.texte("commande.mot-confirmer"));
                 return;
             }
             // Le changement d'état d'abord : deux commandes en même temps, ou la connexion du joueur, ne la donnent qu'une fois
@@ -237,10 +247,8 @@ final class Commandes implements TabExecutor {
         }));
     }
 
-    private static SimpleDateFormat date() {
-        SimpleDateFormat date = new SimpleDateFormat("dd/MM HH:mm");
-        date.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));
-        return date;
+    private String date(long moment) {
+        return DATE.format(Instant.ofEpochMilli(moment).atZone(plugin.reglages().reouverture.fuseau()));
     }
 
     /** Un joueur par son nom : connecté, ou déjà vu par le serveur. */
@@ -263,19 +271,24 @@ final class Commandes implements TabExecutor {
             if (args.length == 1 && sender.hasPermission("shpandore.admin.play")) {
                 out.add("play");
             } else if (args.length == 2 && args[0].equalsIgnoreCase("play") && sender.hasPermission("shpandore.admin.play")) {
-                noms(out, args[1]);
+                noms(out);
             }
             return filtrer(out, args[args.length - 1]);
         }
+        List<String> permises = permises(sender);
         if (args.length == 1) {
-            out.addAll(permises(sender));
-        } else if (args.length == 2 && List.of("play", "reset", "payouts").contains(args[0].toLowerCase(Locale.ROOT))) {
-            noms(out, args[1]);
+            out.addAll(permises);
+        } else if (permises.contains(args[0].toLowerCase(Locale.ROOT))) {
+            if (args.length == 2 && List.of("play", "reset", "payouts").contains(args[0].toLowerCase(Locale.ROOT))) {
+                noms(out);
+            } else if (args.length == 3 && args[0].equalsIgnoreCase("resend")) {
+                out.add(plugin.textes().texte("commande.mot-confirmer"));
+            }
         }
         return filtrer(out, args[args.length - 1]);
     }
 
-    private static void noms(List<String> out, String debut) {
+    private static void noms(List<String> out) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             out.add(p.getName());
         }

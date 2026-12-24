@@ -339,11 +339,11 @@ final class Base {
         }
     }
 
-    /** Les dernières remises d'un joueur, les plus récentes d'abord. */
+    /** Les dernières remises d'un joueur (par son identifiant s'il est connu, ou par son nom), les plus récentes d'abord. */
     List<Gain> derniers(UUID joueur, String nom, int combien) throws SQLException {
         List<Gain> out = new ArrayList<>();
         try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement(SELECT_GAIN + gains + " WHERE joueur = ? OR (joueur IS NULL AND nom = ?)"
+             PreparedStatement ps = co.prepareStatement(SELECT_GAIN + gains + " WHERE joueur = ? OR nom = ?"
                      + " ORDER BY id DESC LIMIT ?")) {
             ps.setString(1, joueur == null ? "" : joueur.toString());
             ps.setString(2, nom);

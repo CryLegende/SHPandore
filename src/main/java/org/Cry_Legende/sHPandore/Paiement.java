@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 
 /** Le prix d'une reprise : Vault, EXP, ou une monnaie lue par placeholder et payée par une commande console. */
 final class Paiement {
@@ -45,7 +46,7 @@ final class Paiement {
 
     private void payerParCommande(Player p, Reglages.Reprise reprise, Consumer<Boolean> suite) {
         Reglages.Monnaie m = reprise.monnaie();
-        long solde = solde(p, m);
+        long solde = solde(p, m.solde());
         if (solde >= 0 && solde < reprise.prix()) {
             suite.accept(false);
             return;
@@ -59,8 +60,21 @@ final class Paiement {
             }
         }, 8 * 20L);
         attentes.put(id, new Attente(suite, delai));
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), Textes.remplacer(m.paiement(), "joueur", p.getName(),
-                "prix", Long.toString(reprise.prix())));
+        String commande = Textes.remplacer(m.paiement(), "joueur", p.getName(), "prix", Long.toString(reprise.prix()));
+        RuntimeException erreur = null;
+        try {
+            if (Bukkit.dispatchCommand(Bukkit.getConsoleSender(), commande)) {
+                return;
+            }
+        } catch (RuntimeException e) {
+            erreur = e;
+        }
+        plugin.getLogger().log(Level.SEVERE, "Commande de paiement refusée : " + commande, erreur);
+        Attente a = attentes.remove(id);
+        if (a != null) {
+            a.delai().cancel();
+            a.suite().accept(false);
+        }
     }
 
     /** La réponse de la commande de paiement : « shpandore payment ok|refus <joueur> ». Rend faux si rien n'attendait. */
@@ -78,10 +92,6 @@ final class Paiement {
         return true;
     }
 
-    boolean enCours(UUID joueur) {
-        return attentes.containsKey(joueur);
-    }
-
     void annuler(UUID joueur) {
         Attente a = attentes.remove(joueur);
         if (a != null) {
@@ -89,27 +99,16 @@ final class Paiement {
         }
     }
 
-    /** Le solde de la monnaie du joueur, -1 quand il n'est pas lisible. */
-    long solde(Player p, Reglages.Monnaie m) {
-        switch (m.type()) {
-            case "vault" -> {
-                Economy e = economie();
-                return e == null ? -1 : (long) Math.floor(e.getBalance(p));
-            }
-            case "exp" -> {
-                return Experience.total(p);
-            }
-            default -> {
-                if (m.solde().isBlank() || !Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-                    return -1;
-                }
-                String texte = AvecPapi.lire(p, m.solde()).replaceAll("[\\s\\u00a0\\u202f]", "").replace(',', '.');
-                try {
-                    return (long) Math.floor(Double.parseDouble(texte));
-                } catch (NumberFormatException e) {
-                    return -1;
-                }
-            }
+    /** Le solde lu par placeholder, -1 quand il n'est pas lisible. */
+    private static long solde(Player p, String placeholder) {
+        if (placeholder.isBlank() || !Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            return -1;
+        }
+        String texte = AvecPapi.lire(p, placeholder).replaceAll("[\\s\\u00a0\\u202f]", "").replace(',', '.');
+        try {
+            return (long) Math.floor(Double.parseDouble(texte));
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 
