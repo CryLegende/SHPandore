@@ -240,9 +240,11 @@ final class Commandes implements TabExecutor {
                             "joueur", gain.nom(), "numero", Long.toString(n));
                     return;
                 }
-                plugin.remises().remettre(en, gain);
-                t.envoyer(sender, "commande.remise-renvoyee", "numero", Long.toString(n), "joueur", en.getName());
-                plugin.journal("partie", "remise " + n + " renvoyée à " + en.getName() + " par " + sender.getName());
+                boolean tout = plugin.remises().remettre(en, gain);
+                t.envoyer(sender, tout ? "commande.remise-renvoyee" : "commande.remise-encore-refusee",
+                        "numero", Long.toString(n), "joueur", en.getName());
+                plugin.journal("partie", "remise " + n + " renvoyée à " + en.getName() + " par " + sender.getName()
+                        + (tout ? "" : ", encore refusée en partie"));
             }));
         }));
     }

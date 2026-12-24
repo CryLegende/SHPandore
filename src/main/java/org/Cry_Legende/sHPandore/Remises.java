@@ -213,18 +213,19 @@ final class Remises {
         plugin.ecrire(() -> plugin.base().statut(numero, etat, Base.REMIS));
     }
 
-    /** Donne une remise prise en charge à un joueur connecté. */
-    void remettre(Player p, Base.Gain g) {
-        livrer(p, g.id(), Pot.lire(g.contenu()), "remise.titre-recuperee", false);
+    /** Donne une remise prise en charge à un joueur connecté. Faux si une commande a encore été refusée. */
+    boolean remettre(Player p, Base.Gain g) {
+        return livrer(p, g.id(), Pot.lire(g.contenu()), "remise.titre-recuperee", false);
     }
 
     // ---- Livraison ----
 
     /**
      * Écrit le titre, puis pour chaque récompense sa ligne et ses commandes. Une commande refusée par le serveur passe la
-     * remise à {@code ECHEC} avec ce qui reste à donner (visible dans /shpandore payouts). Fil principal.
+     * remise à {@code ECHEC} avec ce qui reste à donner (visible dans /shpandore payouts). Vrai si tout a été donné. Fil
+     * principal.
      */
-    private void livrer(Player p, long numero, Pot.Contenu pot, String titre, boolean sonFin) {
+    private boolean livrer(Player p, long numero, Pot.Contenu pot, String titre, boolean sonFin) {
         enRoute.remove(numero);
         plugin.textes().envoyer(p, titre, "palier", Integer.toString(pot.palier));
         Pot.Contenu reste = Pot.donner(pot, p.getName(), lot -> {
@@ -240,6 +241,7 @@ final class Remises {
         if (sonFin) {
             Reglages.jouer(plugin.reglages().sonFin, p);
         }
+        return reste.lots.isEmpty();
     }
 
     private boolean lancer(String commande, String joueur, long numero) {

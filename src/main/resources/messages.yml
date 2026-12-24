@@ -42,6 +42,8 @@ commande:
   remise-hors-ligne: "&7&l« &c&lSH &8&l» &e{joueur} &7n'est pas en ligne, réessayez quand il l'est."
   # {numero} {joueur}
   remise-renvoyee: "&7&l« &a&lSH &8&l» &7Remise &a{numero} &7renvoyée à &a{joueur}&7."
+  # {numero} {joueur}
+  remise-encore-refusee: "&7&l« &6&lSH &8&l» &7Remise &6{numero} &7: une commande est encore refusée, la console dit laquelle. Ce qui manque à &6{joueur} &7reste noté."
 
 ouverture:
   pas-pret: "&7&l« &c&lSH &8&l» &7La Boîte de Pandore se charge, réessayez dans un instant."
