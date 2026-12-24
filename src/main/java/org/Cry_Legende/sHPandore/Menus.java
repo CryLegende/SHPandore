@@ -11,7 +11,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Les trois menus : le jeu (coffres), la gagnotte et la reprise. Dessinés d'après config.yml et messages.yml. */
+/** Les trois menus : le jeu (coffres), la cagnotte et la reprise. Dessinés d'après config.yml et messages.yml. */
 final class Menus {
 
     enum Type { JEU, GAGNOTTE, REPRISE }
@@ -235,7 +235,7 @@ final class Menus {
         return item;
     }
 
-    /** Les regroupements de la gagnotte : une entrée par récompense, quantités additionnées, dans l'ordre de config.yml. */
+    /** Les regroupements de la cagnotte : une entrée par récompense, quantités additionnées, dans l'ordre de config.yml. */
     static List<Session.Gagne> regrouper(Session s) {
         List<Session.Gagne> out = new ArrayList<>();
         outer:

@@ -148,14 +148,6 @@ class JeuTest {
         assertEquals("1 500 000", Nombres.entier(1_500_000));
     }
 
-    @Test
-    void pointsDExp() {
-        assertEquals(0, Paiement.Experience.pointsAuNiveau(0));
-        assertEquals(352, Paiement.Experience.pointsAuNiveau(16));
-        assertEquals(1395, Paiement.Experience.pointsAuNiveau(30));
-        assertEquals(2920, Paiement.Experience.pointsAuNiveau(40));
-    }
-
     private static int nulls(Recompense[] r) {
         int n = 0;
         for (Recompense x : r) {

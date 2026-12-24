@@ -1,11 +1,10 @@
 package org.Cry_Legende.sHPandore;
 
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -55,12 +54,7 @@ public final class SHPandore extends JavaPlugin {
     @Override
     public void onEnable() {
         filPrincipal = Thread.currentThread();
-        // un chargement à chaud n'enregistre pas les permissions de plugin.yml : on déclare celles qui manquent
-        for (Permission p : getPluginMeta().getPermissions()) {
-            if (getServer().getPluginManager().getPermission(p.getName()) == null) {
-                getServer().getPluginManager().addPermission(p);
-            }
-        }
+        Socle.demarrer(this);
         String erreur = lireFichiers();
         if (erreur != null) {
             getLogger().severe("Fichiers invalides, plugin arrêté : " + erreur);
@@ -73,8 +67,7 @@ public final class SHPandore extends JavaPlugin {
             return t;
         });
         try {
-            YamlConfiguration config = FichierConfig.charger(this, "config.yml", "recompenses", "chances-de-gagner", "reprises", "monnaies");
-            base = new Base(config.getConfigurationSection("base-de-donnees"));
+            base = new Base(reglages.baseDeDonnees);
             base.creerTables();
             delais.putAll(base.chargerDelais(reglages.reouverture.finies(System.currentTimeMillis())));
             for (Base.Attente a : base.chargerAttentes()) {

@@ -33,10 +33,11 @@ final class Paiement {
         switch (m.type()) {
             case "vault" -> suite.accept(retirerVault(p, reprise.prix()));
             case "exp" -> {
-                if (Experience.total(p) < reprise.prix()) {
+                int points = p.calculateTotalExperiencePoints();
+                if (points < reprise.prix()) {
                     suite.accept(false);
                 } else {
-                    Experience.regler(p, Experience.total(p) - (int) reprise.prix());
+                    p.setExperienceLevelAndProgress(points - (int) reprise.prix());
                     suite.accept(true);
                 }
             }
@@ -133,45 +134,6 @@ final class Paiement {
     private static final class AvecPapi {
         static String lire(Player p, String texte) {
             return PlaceholderAPI.setPlaceholders(p, texte);
-        }
-    }
-
-    /** Les points d'EXP d'un joueur : niveau et barre, comme le jeu les compte. */
-    static final class Experience {
-
-        private Experience() {
-        }
-
-        static int pointsAuNiveau(int niveau) {
-            if (niveau <= 16) {
-                return niveau * niveau + 6 * niveau;
-            }
-            if (niveau <= 31) {
-                return (int) (2.5 * niveau * niveau - 40.5 * niveau + 360);
-            }
-            return (int) (4.5 * niveau * niveau - 162.5 * niveau + 2220);
-        }
-
-        static int pointsPourMonter(int niveau) {
-            if (niveau >= 31) {
-                return 9 * niveau - 158;
-            }
-            if (niveau >= 16) {
-                return 5 * niveau - 38;
-            }
-            return 2 * niveau + 7;
-        }
-
-        static int total(Player p) {
-            return pointsAuNiveau(p.getLevel()) + Math.round(p.getExp() * pointsPourMonter(p.getLevel()));
-        }
-
-        static void regler(Player p, int total) {
-            p.setLevel(0);
-            p.setExp(0f);
-            if (total > 0) {
-                p.giveExp(total);
-            }
         }
     }
 }

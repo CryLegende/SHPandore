@@ -25,10 +25,6 @@ final class Parties {
         return sessions.get(joueur);
     }
 
-    java.util.Collection<Session> toutes() {
-        return sessions.values();
-    }
-
     // ---- Ouverture ----
 
     /** /pandore : ouvre la boîte si elle s'est rouverte depuis la dernière partie, rouvre la partie en cours sinon. */
@@ -92,7 +88,7 @@ final class Parties {
                 case JEU -> clicJeu(p, s, slot);
                 case GAGNOTTE -> {
                     int retour = e.getInventory().getSize() - 5;
-                    // seulement depuis l'écran de la gagnotte en cours : un clic de plus ne fait pas passer un palier
+                    // seulement depuis l'écran de la cagnotte en cours : un clic de plus ne fait pas passer un palier
                     if (slot == retour && s.phase == Session.Phase.GAGNOTTE) {
                         Reglages.jouer(s.reglages.sonNavigation, p);
                         retourGagnotte(p, s);
@@ -273,7 +269,7 @@ final class Parties {
         p.closeInventory();
     }
 
-    /** Le joueur repart avec sa gagnotte. */
+    /** Le joueur repart avec sa cagnotte. */
     private void terminer(Player p, Session s) {
         s.phase = Session.Phase.FIN;
         s.arreterTache();
@@ -282,7 +278,7 @@ final class Parties {
         p.closeInventory();
     }
 
-    /** Le joueur perd sa gagnotte. {@code reprisesRefusees} : le message dit qu'il n'y a plus de reprise. */
+    /** Le joueur perd sa cagnotte. {@code reprisesRefusees} : le message dit qu'il n'y a plus de reprise. */
     private void perdre(Player p, Session s, boolean reprisesRefusees) {
         int palier = s.palier;
         s.phase = Session.Phase.FIN;
@@ -294,7 +290,7 @@ final class Parties {
             t.envoyer(p, "partie.plus-de-reprise");
         }
         t.envoyer(p, "partie.perdu", "palier", Integer.toString(palier));
-        plugin.journal("partie", s.nom + " perdu au palier " + palier + " (gagnotte perdue : " + Remises.resume(s.pot()) + ")");
+        plugin.journal("partie", s.nom + " perdu au palier " + palier + " (cagnotte perdue : " + Remises.resume(s.pot()) + ")");
         p.closeInventory();
     }
 
@@ -411,7 +407,7 @@ final class Parties {
 
     // ---- Départ du joueur ----
 
-    /** Le joueur se déconnecte : sa gagnotte l'attend, sauf s'il avait déjà perdu. */
+    /** Le joueur se déconnecte : sa cagnotte l'attend, sauf s'il avait déjà perdu. */
     void parti(UUID joueur) {
         Session s = sessions.remove(joueur);
         if (s == null) {
@@ -438,7 +434,7 @@ final class Parties {
             // déjà réglée (remise, annulée ou perdue) pendant que le départ attendait le verrou : rien de plus
             return;
         }
-        // l'écran de la gagnotte ne change rien : une partie perdue reste perdue
+        // l'écran de la cagnotte ne change rien : une partie perdue reste perdue
         Session.Phase phase = s.phase == Session.Phase.GAGNOTTE ? s.avantGagnotte : s.phase;
         s.phase = Session.Phase.FIN;
         if (phase == Session.Phase.PERDU || phase == Session.Phase.REPRISE) {

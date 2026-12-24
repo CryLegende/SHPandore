@@ -35,6 +35,7 @@ final class Reglages {
     record Reprise(Monnaie monnaie, long prix) {
     }
 
+    final ConfigurationSection baseDeDonnees;
     final Reouverture reouverture;
     final int rappelSecondes;
     final int paliers;

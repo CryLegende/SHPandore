@@ -69,7 +69,7 @@ final class Session {
         }
     }
 
-    /** La gagnotte regroupée par récompense, dans l'ordre des gains. */
+    /** La cagnotte regroupée par récompense, dans l'ordre de config.yml. */
     Pot.Contenu pot() {
         Pot.Contenu c = new Pot.Contenu();
         c.palier = gagnes.isEmpty() ? 0 : gagnes.lastKey();

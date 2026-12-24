@@ -3,8 +3,7 @@ package org.Cry_Legende.sHPandore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -18,8 +17,6 @@ import java.util.regex.Pattern;
  */
 final class Textes {
 
-    static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
-            .character('&').hexCharacter('#').hexColors().build();
     private static final Pattern COMMANDE = Pattern.compile("\\[(/[^\\[\\]]+)]");
     /** {@code <degrade #rrggbb #rrggbb>texte</degrade>} : un dégradé lettre par lettre, comme les menus DeluxeMenus. */
     private static final Pattern DEGRADE = Pattern.compile("<degrade #([0-9a-fA-F]{6}) #([0-9a-fA-F]{6})>(.*?)</degrade>");
@@ -43,11 +40,6 @@ final class Textes {
             out.add(remplacer(l, remplacements));
         }
         return out;
-    }
-
-    /** Vrai quand « cle » existe dans le fichier. */
-    boolean existe(String cle) {
-        return fichier.contains(cle);
     }
 
     static String remplacer(String texte, String... remplacements) {
@@ -98,7 +90,7 @@ final class Textes {
 
     /** Un message de chat : couleurs, et chaque [/commande] devient la commande cliquable (sans les crochets). */
     static Component chat(String texte) {
-        Component c = LEGACY.deserialize(degrades(texte));
+        Component c = Couleurs.composant(degrades(texte));
         return c.replaceText(TextReplacementConfig.builder().match(COMMANDE).replacement((r, b) -> {
             String commande = r.group(1);
             return b.content(commande).clickEvent(ClickEvent.runCommand(commande));
@@ -107,7 +99,7 @@ final class Textes {
 
     /** Un texte d'objet (nom, ligne de description) : couleurs, jamais en italique. */
     static Component objet(String texte) {
-        return LEGACY.deserialize(degrades(texte)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        return Couleurs.droit(degrades(texte));
     }
 
     static List<Component> objets(List<String> lignes) {
