@@ -1,8 +1,8 @@
 package org.Cry_Legende.sHPandore;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
@@ -133,7 +133,7 @@ final class Paiement {
     /** Seule classe qui touche à PlaceholderAPI. */
     private static final class AvecPapi {
         static String lire(Player p, String texte) {
-            return PlaceholderAPI.setPlaceholders(p, texte);
+            return Variables.remplacer(p, texte);
         }
     }
 }
