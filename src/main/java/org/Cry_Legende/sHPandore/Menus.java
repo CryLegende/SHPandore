@@ -42,21 +42,20 @@ final class Menus {
     // ---- Ouverture ----
 
     void ouvrirJeu(Player p, Session s) {
-        Reglages r = plugin.reglages();
         Ecran e = new Ecran(s, Type.JEU);
-        e.inventaire = Bukkit.createInventory(e, 54, Textes.objet(r.titre));
+        e.inventaire = Bukkit.createInventory(e, 54, Textes.objet(s.reglages.titre));
         dessinerJeu(e);
         p.openInventory(e.inventaire);
     }
 
     void ouvrirGagnotte(Player p, Session s) {
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         Textes t = plugin.textes();
         Pot.Contenu pot = s.pot();
         int lignes = Math.min(6, Math.max(2, (pot.lots.size() + 8) / 9 + 1));
         Ecran e = new Ecran(s, Type.GAGNOTTE);
         e.inventaire = Bukkit.createInventory(e, lignes * 9, Textes.objet(r.titreGagnotte));
-        remplirCadre(e.inventaire);
+        remplirCadre(e.inventaire, r);
         int case_ = 0;
         for (Session.Gagne g : regrouper(s)) {
             if (case_ >= (lignes - 1) * 9) {
@@ -69,11 +68,11 @@ final class Menus {
     }
 
     void ouvrirReprise(Player p, Session s, Reglages.Reprise reprise) {
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         Textes t = plugin.textes();
         Ecran e = new Ecran(s, Type.REPRISE);
         e.inventaire = Bukkit.createInventory(e, 27, Textes.objet(r.titreReprise));
-        remplirCadre(e.inventaire);
+        remplirCadre(e.inventaire, r);
         String palier = Integer.toString(s.palier);
         String restantes = Integer.toString(r.reprises.size() - s.reprises);
         String prix = Nombres.entier(reprise.prix());
@@ -90,11 +89,11 @@ final class Menus {
 
     /** Redessine tout le menu du jeu d'après l'état de la session. */
     void dessinerJeu(Ecran e) {
-        Reglages r = plugin.reglages();
         Textes t = plugin.textes();
         Session s = e.session;
+        Reglages r = s.reglages;
         Inventory inv = e.inventaire;
-        remplirCadre(inv);
+        remplirCadre(inv, r);
         boolean sansPiege = sansPiege(s);
 
         String palier = Integer.toString(s.palier);
@@ -109,7 +108,7 @@ final class Menus {
 
     void dessinerEtat(Ecran e) {
         Session s = e.session;
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         Material m = switch (s.phase) {
             case GAGNE -> r.etatGagne;
             case PERDU -> r.etatPerdu;
@@ -126,7 +125,7 @@ final class Menus {
 
     void dessinerCoffres(Ecran e) {
         Session s = e.session;
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         Textes t = plugin.textes();
         for (int i = 0; i < 4; i++) {
             int slot = r.casesCoffres.get(i);
@@ -153,7 +152,7 @@ final class Menus {
     /** Les cinq dernières récompenses gagnées, la plus récente à droite ; une vitre jaune là où il n'y en a pas. */
     void dessinerGains(Ecran e) {
         Session s = e.session;
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         Textes t = plugin.textes();
         int cases = r.casesGains.size();
         for (int i = 0; i < cases; i++) {
@@ -168,9 +167,8 @@ final class Menus {
         }
     }
 
-    boolean sansPiege(Session s) {
-        Reglages r = plugin.reglages();
-        return Jeu.sansPiege(s.palier, s.victoiresForcees, r.sansPiegeActif, r.sansPiegeTousLes);
+    static boolean sansPiege(Session s) {
+        return Jeu.sansPiege(s.palier, s.victoiresForcees, s.reglages.sansPiegeActif, s.reglages.sansPiegeTousLes);
     }
 
     /** « palier 7 », ou le texte de celui qui n'a encore rien emporté. */
@@ -185,8 +183,7 @@ final class Menus {
         return plugin.textes();
     }
 
-    private void remplirCadre(Inventory inv) {
-        Reglages r = plugin.reglages();
+    private static void remplirCadre(Inventory inv, Reglages r) {
         ItemStack cadre = objet(r.cadre, " ", List.of(), false, 1);
         ItemStack accent = objet(r.accent, " ", List.of(), false, 1);
         int taille = inv.getSize();

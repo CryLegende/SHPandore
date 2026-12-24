@@ -38,7 +38,7 @@ HikariCP et le pilote MariaDB sont chargés par `libraries:` de `plugin.yml` ; l
 |---|---|---|---|
 | `/pandore` | `/pandora`, `/pandorabox` | Ouvre la Boîte de Pandore, ou rouvre la partie en cours. | `shpandore.use` |
 | `/pandore play <joueur> [n]` | — | Lance une partie pour un joueur en ligne, sans délai, avec n paliers gagnants forcés. | `shpandore.admin.play` |
-| `/shpandore reload` | — | Recharge `config.yml` et `messages.yml` ; rien ne change si l'un est invalide. | `shpandore.admin.reload` |
+| `/shpandore reload` | — | Recharge `config.yml` et `messages.yml` ; rien ne change si l'un est invalide, et une partie en cours finit avec ses réglages. | `shpandore.admin.reload` |
 | `/shpandore play <joueur> [n]` | — | Comme ci-dessus. | `shpandore.admin.play` |
 | `/shpandore reset <joueur>` | — | Rend au joueur le droit de rejouer tout de suite. | `shpandore.admin.reset` |
 | `/shpandore payouts <joueur>` | — | Les dernières remises du joueur : numéro, état, date, récompenses. | `shpandore.admin.payouts` |

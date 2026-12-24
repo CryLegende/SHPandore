@@ -64,7 +64,7 @@ final class Parties {
     }
 
     private void demarrer(Player p, boolean forcee, int victoires) {
-        Session s = new Session(p.getUniqueId(), p.getName(), forcee, victoires);
+        Session s = new Session(p.getUniqueId(), p.getName(), plugin.reglages(), forcee, victoires);
         sessions.put(p.getUniqueId(), s);
         synchronized (s) {
             plugin.menus().ouvrirJeu(p, s);
@@ -94,7 +94,7 @@ final class Parties {
                     int retour = e.getInventory().getSize() - 5;
                     // seulement depuis l'écran de la gagnotte en cours : un clic de plus ne fait pas passer un palier
                     if (slot == retour && s.phase == Session.Phase.GAGNOTTE) {
-                        Reglages.jouer(plugin.reglages().sonNavigation, p);
+                        Reglages.jouer(s.reglages.sonNavigation, p);
                         retourGagnotte(p, s);
                     }
                 }
@@ -104,7 +104,7 @@ final class Parties {
     }
 
     private void clicJeu(Player p, Session s, int slot) {
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         if (s.phase == Session.Phase.REVELATION) {
             s.arreterTache();
             jouer(p, s);
@@ -155,7 +155,7 @@ final class Parties {
                     s.arreterTache();
                     return;
                 }
-                Reglages r = plugin.reglages();
+                Reglages r = s.reglages;
                 s.ticks++;
                 if (s.ticks % r.clignotementTicks == 0) {
                     s.clignote++;
@@ -175,7 +175,7 @@ final class Parties {
     // ---- Un palier ----
 
     private void jouer(Player p, Session s) {
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         int palier = s.palier;
         if (s.coffreCliquee < 0) {
             s.coffreCliquee = 0;
@@ -185,7 +185,7 @@ final class Parties {
             plugin.commencerDelai(s.joueur, System.currentTimeMillis());
         }
         ThreadLocalRandom hasard = ThreadLocalRandom.current();
-        boolean sansPiege = plugin.menus().sansPiege(s);
+        boolean sansPiege = Menus.sansPiege(s);
         boolean gagne = sansPiege || Jeu.gagne(r.chances[palier], hasard);
         s.coffres = Jeu.coffres(r.recompenses.values(), palier, s.coffreCliquee, gagne, sansPiege, hasard);
         if (gagne) {
@@ -222,12 +222,12 @@ final class Parties {
                     suivant(en, s);
                 }
             }
-        }, plugin.reglages().affichageTicks);
+        }, s.reglages.affichageTicks);
     }
 
     private void suivant(Player p, Session s) {
         s.arreterTache();
-        if (s.palier >= plugin.reglages().paliers) {
+        if (s.palier >= s.reglages.paliers) {
             plugin.textes().envoyer(p, "partie.fin");
             terminer(p, s);
             return;
@@ -290,7 +290,7 @@ final class Parties {
         sessions.remove(s.joueur);
         plugin.remises().effacerPartie(s.joueur);
         Textes t = plugin.textes();
-        if (reprisesRefusees && !plugin.reglages().reprises.isEmpty()) {
+        if (reprisesRefusees && !s.reglages.reprises.isEmpty()) {
             t.envoyer(p, "partie.plus-de-reprise");
         }
         t.envoyer(p, "partie.perdu", "palier", Integer.toString(palier));
@@ -298,16 +298,16 @@ final class Parties {
         p.closeInventory();
     }
 
-    private boolean reprisePossible(Session s) {
-        return s.reprises < plugin.reglages().reprises.size();
+    private static boolean reprisePossible(Session s) {
+        return s.reprises < s.reglages.reprises.size();
     }
 
-    private Reglages.Reprise reprise(Session s) {
-        return plugin.reglages().reprises.get(s.reprises);
+    private static Reglages.Reprise reprise(Session s) {
+        return s.reglages.reprises.get(s.reprises);
     }
 
     private void clicReprise(Player p, Session s, int slot) {
-        Reglages r = plugin.reglages();
+        Reglages r = s.reglages;
         if (s.paiementEnCours) {
             return;
         }
@@ -328,7 +328,7 @@ final class Parties {
                     if (!ok) {
                         plugin.textes().envoyer(en, "reprise.insuffisant", "monnaie", reprise.monnaie().nom(),
                                 "prix", Nombres.entier(reprise.prix()));
-                        Reglages.jouer(plugin.reglages().sonRefus, en);
+                        Reglages.jouer(r.sonRefus, en);
                         perdre(en, s, false);
                         return;
                     }

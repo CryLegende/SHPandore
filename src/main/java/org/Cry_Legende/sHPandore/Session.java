@@ -31,6 +31,8 @@ final class Session {
 
     final UUID joueur;
     final String nom;
+    /** Les réglages lus quand la partie a commencé : elle finit avec eux, même après un reload. */
+    final Reglages reglages;
     /** Partie lancée par le staff : elle ne commence pas le délai du joueur. */
     final boolean forcee;
     Phase phase = Phase.CHOIX;
@@ -52,9 +54,10 @@ final class Session {
     boolean paiementEnCours;
     int clignote;
 
-    Session(UUID joueur, String nom, boolean forcee, int victoiresForcees) {
+    Session(UUID joueur, String nom, Reglages reglages, boolean forcee, int victoiresForcees) {
         this.joueur = joueur;
         this.nom = nom;
+        this.reglages = reglages;
         this.forcee = forcee;
         this.victoiresForcees = victoiresForcees;
     }
