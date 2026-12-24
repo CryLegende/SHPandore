@@ -20,6 +20,8 @@ Les récompenses sont données par des commandes console, une ou plusieurs par r
 
 Les récompenses ne sont données qu'une fois. La remise est écrite dans la base avant le départ des commandes ; une partie interrompue (déconnexion, arrêt du serveur, plantage) est réglée à la connexion suivante : la cagnotte est remise, jamais deux fois. Une commande refusée par le serveur marque la remise « ECHEC » : elle ne garde que ce qui n'a pas pu être donné, et `/shpandore resend` donne ce reste.
 
+Si la base ne répond pas quand une partie finit, la cagnotte est gardée en mémoire et son écriture réessayée jusqu'à ce qu'elle réponde (au bout de 30 secondes, puis de moins en moins souvent, toutes les 10 minutes au minimum, et une dernière fois à l'arrêt du serveur). Un joueur encore là, ou revenu entre-temps, la reçoit tout de suite. La console le dit une fois au début, avec le contenu, et une fois à la fin.
+
 Après un coffre piégé, `reprises` permet de payer pour continuer (en argent Vault, en EXP, ou dans une monnaie lue par un placeholder et payée par une commande) : le palier est rejoué sans coffre piégé. Sans entrée dans `reprises`, perdre est définitif.
 
 Utilisé sur : **Opale**.

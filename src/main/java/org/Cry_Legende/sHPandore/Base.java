@@ -73,6 +73,11 @@ final class Base {
         this.source = new HikariDataSource(h);
     }
 
+    /** Arrêt du plugin : une base qui ne répond pas ne retient pas chaque essai plus de deux secondes. */
+    void presser() {
+        source.setConnectionTimeout(2000);
+    }
+
     void creerTables() throws SQLException {
         try (Connection co = source.getConnection(); Statement s = co.createStatement()) {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS " + delais + " ("
@@ -143,7 +148,8 @@ final class Base {
 
     // ---- Parties en cours ----
 
-    void ecrirePartie(UUID joueur, String etat, int palier, String contenu) throws SQLException {
+    /** {@code maj} : l'instant du palier, toujours avant la fin de sa partie et après celle de la partie d'avant. */
+    void ecrirePartie(UUID joueur, String etat, int palier, String contenu, long maj) throws SQLException {
         try (Connection co = source.getConnection();
              PreparedStatement ps = co.prepareStatement("INSERT INTO " + parties + " (joueur, etat, palier, contenu, maj)"
                      + " VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE etat = VALUES(etat), palier = VALUES(palier),"
@@ -152,7 +158,7 @@ final class Base {
             ps.setString(2, etat);
             ps.setInt(3, palier);
             ps.setString(4, contenu);
-            ps.setLong(5, System.currentTimeMillis());
+            ps.setLong(5, maj);
             ps.executeUpdate();
         }
     }
@@ -195,19 +201,26 @@ final class Base {
 
     /**
      * Règle une partie en une seule transaction : la partie en cours disparaît et la remise est écrite avec son état.
-     * Rend le numéro de la remise (0 quand il n'y avait rien à remettre).
+     * {@code fin}, l'instant où elle a fini, la reconnaît : réglée une deuxième fois (la base avait coupé avant de dire que
+     * c'était fait), sa remise change d'état au lieu d'être écrite en double. Une partie commencée depuis n'est pas touchée.
+     * Rend le numéro de la remise.
      */
-    long regler(UUID joueur, String nom, String origine, int palier, String contenu, String statut) throws SQLException {
+    long regler(UUID joueur, String nom, String origine, int palier, String contenu, String statut, long fin) throws SQLException {
         try (Connection co = source.getConnection()) {
             co.setAutoCommit(false);
             try {
-                try (PreparedStatement del = co.prepareStatement("DELETE FROM " + parties + " WHERE joueur = ?")) {
-                    del.setString(1, joueur.toString());
-                    del.executeUpdate();
-                }
-                long id = 0;
-                if (contenu != null) {
-                    id = insererGain(co, joueur, nom, origine, palier, contenu, statut);
+                supprimerPartiesFinies(co, joueur, fin);
+                long id = remiseDe(co, joueur, fin);
+                if (id == 0) {
+                    id = insererGain(co, joueur, nom, origine, palier, contenu, statut, fin);
+                } else {
+                    try (PreparedStatement up = co.prepareStatement("UPDATE " + gains + " SET statut = ?, contenu = ?, remis = ? WHERE id = ?")) {
+                        up.setString(1, statut);
+                        up.setString(2, contenu);
+                        up.setLong(3, ATTENTE.equals(statut) ? 0 : System.currentTimeMillis());
+                        up.setLong(4, id);
+                        up.executeUpdate();
+                    }
                 }
                 co.commit();
                 return id;
@@ -220,8 +233,43 @@ final class Base {
         }
     }
 
+    /** Une partie déjà donnée sans la base, qui ne répondait pas : ce qu'elle garde de cette partie n'est plus à donner. */
+    void dejaDonnee(UUID joueur, long fin) throws SQLException {
+        try (Connection co = source.getConnection()) {
+            supprimerPartiesFinies(co, joueur, fin);
+            try (PreparedStatement up = co.prepareStatement("UPDATE " + gains + " SET statut = ?, remis = ?"
+                    + " WHERE joueur = ? AND cree = ? AND statut = ?")) {
+                up.setString(1, REMIS);
+                up.setLong(2, System.currentTimeMillis());
+                up.setString(3, joueur.toString());
+                up.setLong(4, fin);
+                up.setString(5, ATTENTE);
+                up.executeUpdate();
+            }
+        }
+    }
+
+    private void supprimerPartiesFinies(Connection co, UUID joueur, long fin) throws SQLException {
+        try (PreparedStatement del = co.prepareStatement("DELETE FROM " + parties + " WHERE joueur = ? AND maj <= ?")) {
+            del.setString(1, joueur.toString());
+            del.setLong(2, fin);
+            del.executeUpdate();
+        }
+    }
+
+    /** La remise de la partie que ce joueur a finie à cet instant, 0 si elle n'est pas écrite. */
+    private long remiseDe(Connection co, UUID joueur, long fin) throws SQLException {
+        try (PreparedStatement ps = co.prepareStatement("SELECT id FROM " + gains + " WHERE joueur = ? AND cree = ?")) {
+            ps.setString(1, joueur.toString());
+            ps.setLong(2, fin);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
     private long insererGain(Connection co, UUID joueur, String nom, String origine, int palier, String contenu,
-                             String statut) throws SQLException {
+                             String statut, long fin) throws SQLException {
         try (PreparedStatement ps = co.prepareStatement("INSERT INTO " + gains
                 + " (joueur, nom, source, palier, contenu, statut, cree, remis) VALUES (?,?,?,?,?,?,?,?)",
                 Statement.RETURN_GENERATED_KEYS)) {
@@ -231,9 +279,8 @@ final class Base {
             ps.setInt(4, palier);
             ps.setString(5, contenu);
             ps.setString(6, statut);
-            long maintenant = System.currentTimeMillis();
-            ps.setLong(7, maintenant);
-            ps.setLong(8, REMIS.equals(statut) ? maintenant : 0);
+            ps.setLong(7, fin);
+            ps.setLong(8, ATTENTE.equals(statut) ? 0 : System.currentTimeMillis());
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 return rs.next() ? rs.getLong(1) : 0;

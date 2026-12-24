@@ -53,6 +53,7 @@ final class Session {
     /** Un paiement de reprise attend sa réponse. */
     boolean paiementEnCours;
     int clignote;
+    private long dernierInstant;
 
     Session(UUID joueur, String nom, Reglages reglages, boolean forcee, int victoiresForcees) {
         this.joueur = joueur;
@@ -60,6 +61,12 @@ final class Session {
         this.reglages = reglages;
         this.forcee = forcee;
         this.victoiresForcees = victoiresForcees;
+    }
+
+    /** L'instant présent en millisecondes, jamais avant un instant déjà rendu, même si l'horloge de la machine recule. */
+    long instant() {
+        dernierInstant = Math.max(dernierInstant, System.currentTimeMillis());
+        return dernierInstant;
     }
 
     void arreterTache() {
