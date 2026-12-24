@@ -283,7 +283,12 @@ final class Base {
                     }
                 }
             }
+            if (candidates.isEmpty()) {
+                return prises;
+            }
             long maintenant = System.currentTimeMillis();
+            // tout ou rien : une coupure au milieu ne laisse pas de remise marquée donnée que personne n'a reçue
+            co.setAutoCommit(false);
             try (PreparedStatement up = co.prepareStatement("UPDATE " + gains + " SET statut = ?, joueur = ?, remis = ?"
                     + " WHERE id = ? AND statut = ?")) {
                 for (Gain g : candidates) {
@@ -296,23 +301,38 @@ final class Base {
                         prises.add(g);
                     }
                 }
+                co.commit();
+            } catch (SQLException e) {
+                co.rollback();
+                throw e;
+            } finally {
+                co.setAutoCommit(true);
             }
         }
         return prises;
     }
 
-    /** Change l'état d'une remise ; avec {@code seulementDepuis}, seulement si elle est encore dans cet état. */
-    boolean statut(long id, String statut, String seulementDepuis) throws SQLException {
+    /** Change l'état d'une remise, seulement si elle est encore dans l'état {@code depuis}. */
+    boolean statut(long id, String statut, String depuis) throws SQLException {
         try (Connection co = source.getConnection();
-             PreparedStatement ps = co.prepareStatement("UPDATE " + gains + " SET statut = ?, remis = ? WHERE id = ?"
-                     + (seulementDepuis == null ? "" : " AND statut = ?"))) {
+             PreparedStatement ps = co.prepareStatement("UPDATE " + gains + " SET statut = ?, remis = ? WHERE id = ? AND statut = ?")) {
             ps.setString(1, statut);
             ps.setLong(2, ATTENTE.equals(statut) ? 0 : System.currentTimeMillis());
             ps.setLong(3, id);
-            if (seulementDepuis != null) {
-                ps.setString(4, seulementDepuis);
-            }
+            ps.setString(4, depuis);
             return ps.executeUpdate() == 1;
+        }
+    }
+
+    /** Une remise dont des commandes ont été refusées : sa ligne ne garde que {@code reste}, ce qui n'a pas été donné. */
+    void echec(long id, String reste) throws SQLException {
+        try (Connection co = source.getConnection();
+             PreparedStatement ps = co.prepareStatement("UPDATE " + gains + " SET statut = ?, contenu = ?, remis = ? WHERE id = ?")) {
+            ps.setString(1, ECHEC);
+            ps.setString(2, reste);
+            ps.setLong(3, System.currentTimeMillis());
+            ps.setLong(4, id);
+            ps.executeUpdate();
         }
     }
 

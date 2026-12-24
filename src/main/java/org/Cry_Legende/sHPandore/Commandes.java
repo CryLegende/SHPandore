@@ -214,23 +214,25 @@ final class Commandes implements TabExecutor {
                 return;
             }
             // Le changement d'état d'abord : deux commandes en même temps, ou la connexion du joueur, ne la donnent qu'une fois
-            plugin.enBase(() -> plugin.base().statut(n, Base.REMIS, gain.statut())).whenComplete((prise, e) -> plugin.surFilPrincipal(() -> {
+            UUID id = p.getUniqueId();
+            plugin.enBase(() -> plugin.remises().prendre(n, gain.statut())).whenComplete((prise, e) -> plugin.surFilPrincipal(() -> {
                 if (e != null) {
                     t.envoyer(sender, "commande.erreur-base");
                     plugin.getLogger().log(java.util.logging.Level.WARNING, "resend", e);
                     return;
                 }
-                if (!prise || !p.isOnline()) {
+                Player en = Bukkit.getPlayer(id);
+                if (!prise || en == null) {
                     if (prise) {
-                        plugin.ecrire(() -> plugin.base().statut(n, gain.statut(), Base.REMIS));
+                        plugin.remises().rendre(n, gain.statut());
                     }
                     t.envoyer(sender, prise ? "commande.remise-hors-ligne" : "commande.remise-changee",
                             "joueur", gain.nom(), "numero", Long.toString(n));
                     return;
                 }
-                plugin.remises().remettre(p, gain);
-                t.envoyer(sender, "commande.remise-renvoyee", "numero", Long.toString(n), "joueur", p.getName());
-                plugin.journal("partie", "remise " + n + " renvoyée à " + p.getName() + " par " + sender.getName());
+                plugin.remises().remettre(en, gain);
+                t.envoyer(sender, "commande.remise-renvoyee", "numero", Long.toString(n), "joueur", en.getName());
+                plugin.journal("partie", "remise " + n + " renvoyée à " + en.getName() + " par " + sender.getName());
             }));
         }));
     }

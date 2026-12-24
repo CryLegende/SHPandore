@@ -196,15 +196,15 @@ final class Parties {
             }
             s.phase = Session.Phase.GAGNE;
             Reglages.jouer(r.sonGagne, p);
-            ecrirePartie(s, EN_COURS);
+            plugin.remises().ecrirePartie(s, EN_COURS);
             programmerSuite(p, s);
         } else {
             s.phase = Session.Phase.PERDU;
             Reglages.jouer(r.sonPerdu, p);
             if (reprisePossible(s)) {
-                ecrirePartie(s, PERDU);
+                plugin.remises().ecrirePartie(s, PERDU);
             } else {
-                plugin.remises().effacerPartie(s.joueur, false);
+                plugin.remises().effacerPartie(s.joueur);
             }
         }
         redessiner(p, s);
@@ -278,7 +278,7 @@ final class Parties {
         s.phase = Session.Phase.FIN;
         s.arreterTache();
         sessions.remove(s.joueur);
-        plugin.remises().terminer(p, s);
+        plugin.remises().terminer(s);
         p.closeInventory();
     }
 
@@ -288,7 +288,7 @@ final class Parties {
         s.phase = Session.Phase.FIN;
         s.arreterTache();
         sessions.remove(s.joueur);
-        plugin.remises().effacerPartie(s.joueur, false);
+        plugin.remises().effacerPartie(s.joueur);
         Textes t = plugin.textes();
         if (reprisesRefusees && !plugin.reglages().reprises.isEmpty()) {
             t.envoyer(p, "partie.plus-de-reprise");
@@ -339,7 +339,7 @@ final class Parties {
                     s.phase = Session.Phase.CHOIX;
                     s.coffres = null;
                     s.coffreCliquee = -1;
-                    ecrirePartie(s, EN_COURS);
+                    plugin.remises().ecrirePartie(s, EN_COURS);
                     plugin.menus().ouvrirJeu(en, s);
                 }
             });
@@ -418,21 +418,21 @@ final class Parties {
             return;
         }
         synchronized (s) {
-            reglerDepart(s, false);
+            reglerDepart(s);
         }
     }
 
-    /** Arrêt du plugin : chaque partie en cours est réglée tout de suite, base fermée ensuite. */
+    /** Arrêt du plugin : chaque partie en cours est réglée comme si son joueur partait. */
     void toutesFinies() {
         for (Session s : sessions.values()) {
             synchronized (s) {
-                reglerDepart(s, true);
+                reglerDepart(s);
             }
         }
         sessions.clear();
     }
 
-    private void reglerDepart(Session s, boolean synchrone) {
+    private void reglerDepart(Session s) {
         s.arreterTache();
         if (s.phase == Session.Phase.FIN) {
             // déjà réglée (remise, annulée ou perdue) pendant que le départ attendait le verrou : rien de plus
@@ -442,14 +442,14 @@ final class Parties {
         Session.Phase phase = s.phase == Session.Phase.GAGNOTTE ? s.avantGagnotte : s.phase;
         s.phase = Session.Phase.FIN;
         if (phase == Session.Phase.PERDU || phase == Session.Phase.REPRISE) {
-            plugin.remises().effacerPartie(s.joueur, synchrone);
+            plugin.remises().effacerPartie(s.joueur);
             plugin.paiement().annuler(s.joueur);
         } else {
-            plugin.remises().mettreEnAttente(s, synchrone);
+            plugin.remises().mettreEnAttente(s);
         }
     }
 
-    // ---- Dessin et écriture ----
+    // ---- Dessin ----
 
     private void redessiner(Player p, Session s) {
         Menus.Ecran e = ecranDuJeu(p, s);
@@ -464,12 +464,5 @@ final class Parties {
             return e;
         }
         return null;
-    }
-
-    private void ecrirePartie(Session s, String etat) {
-        Pot.Contenu pot = s.pot();
-        String json = Pot.ecrire(pot);
-        UUID joueur = s.joueur;
-        plugin.ecrire(() -> plugin.base().ecrirePartie(joueur, etat, pot.palier, json));
     }
 }

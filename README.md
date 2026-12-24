@@ -18,7 +18,7 @@ Une fois par jour, un joueur ouvre la Boîte de Pandore avec `/pandore` : un men
 
 Les récompenses sont données par des commandes console, une ou plusieurs par récompense, avec `{joueur}` et `{quantite}`. Le menu, les sons et tous les textes se règlent dans `config.yml` et `messages.yml`.
 
-Les récompenses ne sont données qu'une fois. La remise est écrite dans la base avant le départ des commandes ; une partie interrompue (déconnexion, arrêt du serveur, plantage) est réglée à la connexion suivante : la cagnotte est remise, jamais deux fois. Une commande refusée par le serveur marque la remise « ECHEC » et se remet à la main (`/shpandore resend`).
+Les récompenses ne sont données qu'une fois. La remise est écrite dans la base avant le départ des commandes ; une partie interrompue (déconnexion, arrêt du serveur, plantage) est réglée à la connexion suivante : la cagnotte est remise, jamais deux fois. Une commande refusée par le serveur marque la remise « ECHEC » : elle ne garde que ce qui n'a pas pu être donné, et `/shpandore resend` donne ce reste.
 
 Après un coffre piégé, `reprises` permet de payer pour continuer (en argent Vault, en EXP, ou dans une monnaie lue par un placeholder et payée par une commande) : le palier est rejoué sans coffre piégé. Sans entrée dans `reprises`, perdre est définitif.
 
@@ -42,7 +42,7 @@ HikariCP et le pilote MariaDB sont chargés par `libraries:` de `plugin.yml` ; l
 | `/shpandore play <joueur> [n]` | — | Comme ci-dessus. | `shpandore.admin.play` |
 | `/shpandore reset <joueur>` | — | Rend au joueur le droit de rejouer tout de suite. | `shpandore.admin.reset` |
 | `/shpandore payouts <joueur>` | — | Les dernières remises du joueur : numéro, état, date, récompenses. | `shpandore.admin.payouts` |
-| `/shpandore resend <numéro>` | — | Remet une remise à un joueur connecté (livraison échouée ou perdue). Une remise déjà donnée demande `confirmer` à la fin. | `shpandore.admin.resend` |
+| `/shpandore resend <numéro>` | — | Donne une remise à un joueur connecté : le reste d'une remise `ECHEC`, ou toute une remise déjà donnée avec `confirmer` à la fin. | `shpandore.admin.resend` |
 
 Les sous-commandes de `/shpandore` marchent aussi depuis la console.
 

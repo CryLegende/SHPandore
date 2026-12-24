@@ -104,8 +104,40 @@ class JeuTest {
         assertEquals(5, c.lots.get(0).quantite);
         Pot.Contenu relu = Pot.lire(Pot.ecrire(c));
         assertEquals(5, relu.lots.get(0).quantite);
-        assertEquals(List.of("give Cry stone 5"), Pot.commandes(relu.lots.get(0), "Cry"));
+        assertEquals(List.of("give Alix stone 5", "give Alix stone 1"), donnees(relu, "Alix"));
         assertEquals(0, Pot.lire("").lots.size());
+    }
+
+    /** Une remise « ECHEC » redonnée ne donne que ce qui avait été refusé, jamais le reste une deuxième fois. */
+    @Test
+    void remiseEnEchecNeRedonneQueLeReste() {
+        Pot.Contenu pot = new Pot.Contenu();
+        pot.palier = 12;
+        pot.ajouter(recompense("a", 1, 1), 2);
+        Recompense deuxCommandes = new Recompense("b", 1, "b", Material.STONE, List.of(),
+                List.of("cles donner {joueur} {quantite}", "give {joueur} dirt {quantite}"), "+{quantite} b", new int[61], new int[61]);
+        pot.ajouter(deuxCommandes, 3);
+
+        List<String> lignes = new ArrayList<>();
+        Pot.Contenu reste = Pot.donner(pot, "Alix", l -> lignes.add(Pot.ligne(l)), c -> !c.startsWith("cles"));
+        assertEquals(List.of("", "+3 b"), lignes);
+
+        // relu dans la base, le plugin des clés est revenu : seules les clés partent, avec la même quantité
+        Pot.Contenu relu = Pot.lire(Pot.ecrire(reste));
+        assertEquals(12, relu.palier);
+        assertEquals(List.of("cles donner Alix 3"), donnees(relu, "Alix"));
+
+        // encore refusées : il reste la même chose à donner
+        assertEquals(Pot.ecrire(reste), Pot.ecrire(Pot.donner(relu, "Alix", l -> { }, c -> false)));
+        // tout est passé : plus rien à donner
+        assertEquals(0, Pot.donner(relu, "Alix", l -> { }, c -> true).lots.size());
+    }
+
+    /** Les commandes lancées pour ce pot, toutes acceptées. */
+    private static List<String> donnees(Pot.Contenu pot, String joueur) {
+        List<String> out = new ArrayList<>();
+        Pot.donner(pot, joueur, l -> { }, out::add);
+        return out;
     }
 
     @Test

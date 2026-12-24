@@ -5,6 +5,8 @@ import com.google.gson.GsonBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * La gagnotte d'une partie ou le contenu d'une remise : les lots gagnés regroupés par récompense. Chaque lot garde les
@@ -70,13 +72,36 @@ final class Pot {
         return c;
     }
 
-    /** Les commandes d'un lot pour un joueur, la quantité et le nom remplacés. */
-    static List<String> commandes(Lot l, String joueur) {
-        List<String> out = new ArrayList<>(l.commandes.size());
-        for (String c : l.commandes) {
-            out.add(Textes.remplacer(c, "joueur", joueur, "quantite", Integer.toString(l.quantite)));
+    /** Une commande d'un lot pour un joueur, la quantité et le nom remplacés. */
+    static String commande(String commande, Lot l, String joueur) {
+        return Textes.remplacer(commande, "joueur", joueur, "quantite", Integer.toString(l.quantite));
+    }
+
+    /**
+     * Donne chaque lot : {@code annonce}, puis ses commandes dans l'ordre. Rend ce qui a été refusé : les lots concernés, avec
+     * leurs seules commandes refusées. Redonner ce reste ne donne donc rien deux fois.
+     */
+    static Contenu donner(Contenu pot, String joueur, Consumer<Lot> annonce, Predicate<String> lancer) {
+        Contenu reste = new Contenu();
+        reste.palier = pot.palier;
+        for (Lot lot : pot.lots) {
+            annonce.accept(lot);
+            List<String> refusees = new ArrayList<>();
+            for (String c : lot.commandes) {
+                if (!lancer.test(commande(c, lot, joueur))) {
+                    refusees.add(c);
+                }
+            }
+            if (!refusees.isEmpty()) {
+                Lot r = new Lot();
+                r.id = lot.id;
+                r.quantite = lot.quantite;
+                r.ligne = lot.ligne;
+                r.commandes = refusees;
+                reste.lots.add(r);
+            }
         }
-        return out;
+        return reste;
     }
 
     static String ligne(Lot l) {

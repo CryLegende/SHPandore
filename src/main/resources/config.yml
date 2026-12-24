@@ -34,8 +34,8 @@
 #                                    gagnants forcés (aussi /pandore play <joueur> [n]).
 #   /shpandore reset <joueur>        Rend au joueur le droit de rejouer tout de suite.
 #   /shpandore payouts <joueur>      Les dernières remises du joueur : numéro, état, date, récompenses.
-#   /shpandore resend <numéro>       Remet une remise dont la livraison a échoué ou s'est perdue. Une remise déjà donnée
-#                                    demande « confirmer » à la fin.
+#   /shpandore resend <numéro>       Donne une remise à un joueur en ligne. État ECHEC : seulement ce qui n'avait pas pu être
+#                                    donné. État REMIS (déjà donnée) : tout, en ajoutant « confirmer » à la fin.
 #
 # Permissions :
 #   shpandore.use                    Jouer (tout le monde par défaut).

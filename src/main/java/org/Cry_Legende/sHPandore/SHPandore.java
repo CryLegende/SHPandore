@@ -117,6 +117,7 @@ public final class SHPandore extends JavaPlugin {
             papi.register();
         }
         pret = true;
+        Bukkit.getScheduler().runTaskTimer(this, remises::effacerRestes, 600L, 600L);
         // les joueurs déjà en ligne (chargement à chaud)
         for (Player p : Bukkit.getOnlinePlayers()) {
             aLaConnexion(p);
@@ -140,16 +141,18 @@ public final class SHPandore extends JavaPlugin {
         }
         rappels.clear();
         if (parties != null) {
-            // les parties en cours sont réglées avant la fermeture : chaque joueur retrouve sa gagnotte à sa connexion
-            if (fil != null) {
-                fil.shutdown();
-                try {
-                    fil.awaitTermination(10, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
+            // Les parties en cours, puis les remises dont les commandes ne sont pas parties : chaque joueur retrouve sa
+            // cagnotte à sa connexion. Tout passe par le fil de la base, dans l'ordre et en dix secondes au plus.
             parties.toutesFinies();
+            remises.arreter();
+            fil.shutdown();
+            try {
+                if (!fil.awaitTermination(10, TimeUnit.SECONDS)) {
+                    getLogger().severe("La base ne répond pas : les parties qu'elle garde en cours seront réglées à la connexion des joueurs.");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menus.Ecran) {
                     p.closeInventory();
