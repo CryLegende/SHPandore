@@ -46,24 +46,47 @@ final class Jeu {
     }
 
     /**
-     * Les quatre coffres d'un palier : une récompense par coffre, sauf le coffre piégé (null). Gagné sans piège : quatre
-     * récompenses. Gagné avec piège : le piège est dans un autre coffre que celui choisi. Perdu : le piège est dans le
-     * coffre choisi.
+     * À quel point ce lot est rare à ce palier, d'après sa vraie part du tirage : 0 au-dessus de 10 %, 1 au-dessus de 5 %, 2 au-dessus de 2,5 %, 3 en
+     * dessous.
      */
-    static Recompense[] coffres(Iterable<Recompense> toutes, int palier, int choisi, boolean gagne, boolean sansPiege,
-                                RandomGenerator hasard) {
-        Recompense[] coffres = new Recompense[4];
-        int piege;
-        if (sansPiege && gagne) {
-            piege = -1;
-        } else if (gagne) {
-            int autre = hasard.nextInt(3);
-            piege = autre >= choisi ? autre + 1 : autre;
-        } else {
-            piege = choisi;
+    static int rarete(Iterable<Recompense> toutes, Recompense lot, int palier) {
+        long total = 0;
+        for (Recompense r : toutes) {
+            if (r.sortAu(palier)) {
+                total += r.poids(palier);
+            }
         }
+        double part = total <= 0 ? 1 : lot.poids(palier) / (double) total;
+        return part > 0.10 ? 0 : part > 0.05 ? 1 : part > 0.025 ? 2 : 3;
+    }
+
+    /**
+     * Combien des quatre coffres sont piégés : le nombre le plus proche de la vraie chance de gagner, au moins un et au plus trois. À 80 % comme à
+     * 65 %, un ; à 50 % et à 40 %, deux ; à 25 %, trois. C'est ce que l'écran annonce, le tirage reste celui de la configuration.
+     */
+    static int pieges(int chance) {
+        return Math.clamp(Math.round(4 * (100 - chance) / 100f), 1, 3);
+    }
+
+    /**
+     * Les quatre coffres d'un palier : une récompense par coffre, sauf les coffres piégés (null). Gagné : les pièges sont dans d'autres coffres que
+     * celui choisi. Perdu : l'un d'eux est dans le coffre choisi.
+     *
+     * @param pieges 0 à un palier sans piège
+     */
+    static Recompense[] coffres(Iterable<Recompense> toutes, int palier, int choisi, boolean gagne, int pieges, RandomGenerator hasard) {
+        boolean[] piege = new boolean[4];
+        piege[choisi] = !gagne;
+        for (int reste = gagne ? pieges : pieges - 1; reste > 0; reste--) {
+            int i;
+            do {
+                i = hasard.nextInt(4);
+            } while (i == choisi || piege[i]);
+            piege[i] = true;
+        }
+        Recompense[] coffres = new Recompense[4];
         for (int i = 0; i < coffres.length; i++) {
-            coffres[i] = i == piege ? null : tirer(toutes, palier, hasard);
+            coffres[i] = piege[i] ? null : tirer(toutes, palier, hasard);
         }
         return coffres;
     }

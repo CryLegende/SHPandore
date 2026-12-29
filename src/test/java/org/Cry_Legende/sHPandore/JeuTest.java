@@ -21,7 +21,7 @@ class JeuTest {
         int[] w = new int[61];
         java.util.Arrays.fill(q, quantite);
         java.util.Arrays.fill(w, poids);
-        return new Recompense(id, 0, id, Material.STONE, List.of(), List.of("give {joueur} stone {quantite}"), "", q, w);
+        return new Recompense(id, 0, id, Material.STONE, "STONE", List.of(), List.of("give {joueur} stone {quantite}"), "", q, w);
     }
 
     @Test
@@ -31,6 +31,27 @@ class JeuTest {
         assertEquals(60, Tranches.borne("60", "x")[1]);
         assertThrows(IllegalArgumentException.class, () -> Tranches.borne("5-1", "x"));
         assertThrows(IllegalArgumentException.class, () -> Tranches.borne("a", "x"));
+    }
+
+    @Test
+    void attenteParPalier() {
+        org.bukkit.configuration.file.YamlConfiguration c = new org.bukkit.configuration.file.YamlConfiguration();
+        assertEquals(30, Reglages.PleinEcran.lire(c).suspense(7));
+        c.set("suspense-ticks", 24);
+        assertEquals(24, Reglages.PleinEcran.lire(c).suspense(60));
+        c.set("suspense-ticks", null);
+        c.set("suspense-ticks.1-5", 30);
+        c.set("suspense-ticks.6-15", 36);
+        c.set("suspense-ticks.20", 900);
+        Reglages.PleinEcran e = Reglages.PleinEcran.lire(c);
+        assertEquals(30, e.suspense(1));
+        assertEquals(30, e.suspense(5));
+        assertEquals(36, e.suspense(6));
+        assertEquals(36, e.suspense(17), "un palier oublié garde l'attente d'avant");
+        assertEquals(100, e.suspense(20), "cinq secondes au plus");
+        assertEquals(100, e.suspense(60));
+        c.set("suspense-ticks.5-1", 30);
+        assertThrows(IllegalArgumentException.class, () -> Reglages.PleinEcran.lire(c));
     }
 
     @Test
@@ -80,15 +101,47 @@ class JeuTest {
         RandomGenerator hasard = new java.util.Random(11);
         for (int choisi = 0; choisi < 4; choisi++) {
             for (int essai = 0; essai < 200; essai++) {
-                Recompense[] perdu = Jeu.coffres(toutes, 1, choisi, false, false, hasard);
-                assertNull(perdu[choisi]);
-                assertEquals(1, nulls(perdu));
-                Recompense[] gagne = Jeu.coffres(toutes, 1, choisi, true, false, hasard);
-                assertNotNull(gagne[choisi]);
-                assertEquals(1, nulls(gagne));
-                Recompense[] libre = Jeu.coffres(toutes, 5, choisi, true, true, hasard);
+                for (int pieges = 1; pieges <= 3; pieges++) {
+                    Recompense[] perdu = Jeu.coffres(toutes, 1, choisi, false, pieges, hasard);
+                    assertNull(perdu[choisi]);
+                    assertEquals(pieges, nulls(perdu));
+                    Recompense[] gagne = Jeu.coffres(toutes, 1, choisi, true, pieges, hasard);
+                    assertNotNull(gagne[choisi]);
+                    assertEquals(pieges, nulls(gagne));
+                }
+                Recompense[] libre = Jeu.coffres(toutes, 5, choisi, true, 0, hasard);
                 assertEquals(0, nulls(libre));
             }
+        }
+    }
+
+    /** Ce que l'écran annonce suit la vraie chance, avec toujours un coffre piégé et un bon coffre. */
+    @Test
+    void nombreDePiegesDApresLaChance() {
+        assertEquals(1, Jeu.pieges(80));
+        assertEquals(1, Jeu.pieges(65));
+        assertEquals(2, Jeu.pieges(50));
+        assertEquals(2, Jeu.pieges(40));
+        assertEquals(3, Jeu.pieges(25));
+        assertEquals(1, Jeu.pieges(100));
+        assertEquals(3, Jeu.pieges(0));
+    }
+
+    /** Aucune place n'est plus souvent piégée qu'une autre : rien à deviner. */
+    @Test
+    void piegesPartoutAussiSouvent() {
+        List<Recompense> toutes = List.of(recompense("a", 1, 1));
+        RandomGenerator hasard = new java.util.Random(5);
+        int[] vus = new int[4];
+        for (int i = 0; i < 30_000; i++) {
+            Recompense[] c = Jeu.coffres(toutes, 1, 1, true, 2, hasard);
+            for (int j = 0; j < 4; j++) {
+                vus[j] += c[j] == null ? 1 : 0;
+            }
+        }
+        assertEquals(0, vus[1]);
+        for (int j : new int[]{0, 2, 3}) {
+            assertTrue(Math.abs(vus[j] / 30_000.0 - 2 / 3.0) < 0.02, "coffre " + j + " : " + vus[j]);
         }
     }
 
@@ -114,7 +167,7 @@ class JeuTest {
         Pot.Contenu pot = new Pot.Contenu();
         pot.palier = 12;
         pot.ajouter(recompense("a", 1, 1), 2);
-        Recompense deuxCommandes = new Recompense("b", 1, "b", Material.STONE, List.of(),
+        Recompense deuxCommandes = new Recompense("b", 1, "b", Material.STONE, "STONE", List.of(),
                 List.of("cles donner {joueur} {quantite}", "give {joueur} dirt {quantite}"), "+{quantite} b", new int[61], new int[61]);
         pot.ajouter(deuxCommandes, 3);
 

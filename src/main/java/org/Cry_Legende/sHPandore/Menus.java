@@ -130,10 +130,10 @@ final class Menus {
         for (int i = 0; i < 4; i++) {
             int slot = r.casesCoffres.get(i);
             if (s.coffres == null) {
-                boolean sansPiege = sansPiege(s);
+                int pieges = pieges(s);
                 e.inventaire.setItem(slot, objet(r.iconeCoffre, t.texte("menu.coffre.nom"),
-                        lignes(t.liste(sansPiege ? "menu.coffre.lore-sans-piege" : "menu.coffre.lore",
-                                "chance", Integer.toString(sansPiege ? 100 : r.chances[s.palier]))), false, 1));
+                        lignes(t.liste(pieges == 0 ? "menu.coffre.lore-sans-piege" : pieges == 1 ? "menu.coffre.lore" : "menu.coffre.lore-pieges",
+                                "chance", Integer.toString(pieges == 0 ? 100 : r.chances[s.palier]), "nombre", t.texte("menu.coffre.nombres." + pieges))), false, 1));
                 continue;
             }
             boolean choisi = i == s.coffreCliquee;
@@ -169,6 +169,11 @@ final class Menus {
 
     static boolean sansPiege(Session s) {
         return Jeu.sansPiege(s.palier, s.victoiresForcees, s.reglages.sansPiegeActif, s.reglages.sansPiegeTousLes);
+    }
+
+    /** Combien des quatre coffres sont piégés à ce palier. */
+    static int pieges(Session s) {
+        return sansPiege(s) ? 0 : Jeu.pieges(s.reglages.chances[s.palier]);
     }
 
     /** « palier 7 », ou le texte de celui qui n'a encore rien emporté. */
@@ -207,7 +212,7 @@ final class Menus {
             lore.add("");
             lore.add(resultat);
         }
-        return objet(r.icone, Textes.remplacer(r.nom, "quantite", q), lignes(lore), brille, nombre);
+        return objet(r.objet(), Textes.remplacer(r.nom, "quantite", q), lignes(lore), brille, nombre);
     }
 
     /** Les lignes d'une description, chacune pouvant s'étendre sur plusieurs lignes (un « \n » écrit dans un texte). */
@@ -222,7 +227,11 @@ final class Menus {
     }
 
     static ItemStack objet(Material m, String nom, List<String> lore, boolean brille, int nombre) {
-        ItemStack item = new ItemStack(m, Math.max(1, Math.min(nombre, m.getMaxStackSize())));
+        return objet(ItemStack.of(m), nom, lore, brille, nombre);
+    }
+
+    private static ItemStack objet(ItemStack item, String nom, List<String> lore, boolean brille, int nombre) {
+        item.setAmount(Math.max(1, Math.min(nombre, item.getMaxStackSize())));
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Textes.objet(nom));
         if (!lore.isEmpty()) {

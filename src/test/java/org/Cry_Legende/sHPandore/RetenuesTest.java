@@ -61,7 +61,7 @@ class RetenuesTest {
     private static Pot.Contenu pot(int palier) {
         Pot.Contenu c = new Pot.Contenu();
         c.palier = palier;
-        c.ajouter(new Recompense("a", 0, "a", Material.STONE, List.of(), List.of("give {joueur} stone {quantite}"), "", new int[61], new int[61]), palier);
+        c.ajouter(new Recompense("a", 0, "a", Material.STONE, "STONE", List.of(), List.of("give {joueur} stone {quantite}"), "", new int[61], new int[61]), palier);
         return c;
     }
 
@@ -160,7 +160,7 @@ class RetenuesTest {
     void commandesRefuseesPendantLaPanne() {
         coupee = true;
         Pot.Contenu deux = pot(7);
-        deux.ajouter(new Recompense("b", 1, "b", Material.STONE, List.of(), List.of("cles donner {joueur}"), "", new int[61], new int[61]), 1);
+        deux.ajouter(new Recompense("b", 1, "b", Material.STONE, "STONE", List.of(), List.of("cles donner {joueur}"), "", new int[61], new int[61]), 1);
         Retenues.Cagnotte c = retenues.garder(ALIX, "Alix", deux, 10, Retenues.Etat.PRISE);
         assertEquals(0, retenues.ecrire(c, Base.REMIS));
         c.donnee(Pot.donner(deux, "Alix", l -> { }, x -> !x.startsWith("cles")));

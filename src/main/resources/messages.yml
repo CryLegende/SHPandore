@@ -21,6 +21,10 @@ commande:
   partie-lancee: "&7&l« &a&lSH &8&l» &7Partie lancée pour &a{joueur} &8(&7{victoires} palier(s) gagnant(s) forcé(s)&8)&7."
   usage-reset: "&7&l« &c&lSH &8&l» &7Utilisation : &e/shpandore reset <joueur>"
   reset-fait: "&7&l« &a&lSH &8&l» &a{joueur} &7peut rejouer tout de suite."
+  usage-screen: "&7&l« &c&lSH &8&l» &7Utilisation : &e/shpandore screen <on|off> <joueur>"
+  # {joueur} : le plein écran, ou le menu à cases
+  screen-on: "&7&l« &a&lSH &8&l» &7Plein écran remis pour &a{joueur}&7."
+  screen-off: "&7&l« &e&lSH &8&l» &7Plein écran coupé pour &e{joueur}&7, sa Boîte de Pandore s'ouvre dans le menu."
   usage-payouts: "&7&l« &c&lSH &8&l» &7Utilisation : &e/shpandore payouts <joueur>"
   erreur-base: "&7&l« &c&lSH &8&l» &7La base de données ne répond pas (voir la console)."
   # {joueur}
@@ -57,6 +61,59 @@ partie:
   plus-de-reprise: "&7&l« &c&lSH &8&l» &7Vous ne pouvez plus continuer cette partie."
   # {palier}
   perdu: "&7&l« &c&lSH &8&l» &cBoîte de Pandore &8• &7Coffre piégé au &cpalier {palier}&7, tous vos gains sont perdus."
+
+  # L'écran a été coupé (téléportation, mort) : la partie attend le joueur.
+  interrompue: "&7&l« &e&lSH &8&l» &7Votre partie de &6Boîte de Pandore &7vous attend, avec ses gains : &e[/pandore]"
+
+# Ce qui s'écrit pendant une partie en plein écran.
+plein-ecran:
+  # {palier}
+  titre: "&6&lPalier {palier}"
+  titre-sans-piege: "&b&lPalier {palier}"
+  # {total} : à côté du titre, plus petit
+  sur: "&7/ {total}"
+  # {debut} {fin} : quand la salle change de couleur
+  salle: "&6&lPaliers {debut} à {fin}"
+  # Sous le titre : ce palier n'a pas de piège, le suivant n'en a pas, le prochain sans piège ({palier}, dans {reste} paliers), ou jamais. Une phrase
+  # trop longue rétrécit pour rester à l'écran.
+  sans-piege: "&bAucun coffre n'est piégé"
+  prochain-sans-piege: "{pieges} &8• &7palier {palier} &bsans piège"
+  avant-sans-piege: "{pieges} &8• &7palier {palier} &bsans piège"
+  aucun-sans-piege: "{pieges}"
+  # {pieges} : combien des quatre coffres sont piégés. Le nombre suit la chance de gagner du palier (chances-de-gagner de config.yml) : un au-dessus de
+  # 62 %, deux de 38 à 62 %, trois en dessous.
+  pieges:
+    "1": "&7Un coffre est piégé"
+    "2": "&cDeux coffres sont piégés"
+    "3": "&cTrois coffres sont piégés"
+  # Les mêmes, dès que le joueur a quelque chose à perdre.
+  risque:
+    "1": "&7Un coffre &cemporte tout"
+    "2": "&cDeux coffres emportent tout"
+    "3": "&cTrois coffres emportent tout"
+  # Devant les lots déjà gagnés.
+  cagnotte: "&7Cagnotte"
+  # Au premier palier, à la place de la cagnotte.
+  aide: "&7Visez un coffre, puis &6cliquez"
+  quitter: "&7Quitter"
+  repartir: "&aRepartir avec vos gains"
+  perdu: "&c&lCoffre piégé"
+  # {palier}
+  perdu-detail: "&7Tous vos gains sont perdus au &cpalier {palier}"
+  # Quand il n'avait encore rien gagné.
+  perdu-vide: "&7Le piège était dans votre &cpremier coffre"
+  # {heure} : quand la boîte se rouvre (« minuit »)
+  reouverture: "&7La Boîte de Pandore se rouvre à &6{heure}"
+  # À la place, quand le joueur peut déjà rejouer (partie lancée par l'équipe, délai de zéro).
+  reouverture-ouverte: "&7La Boîte de Pandore est de nouveau &6ouverte"
+  bilan: "&6&lVos gains"
+  # {palier}
+  bilan-detail: "&7Vous repartez du &6palier {palier}"
+  bilan-record: "&7Vous repartez du &6palier {palier} &8• &6Nouveau record !"
+  # À la place, quand le tout dernier palier est gagné. {palier}
+  videe: "&6&lBoîte de Pandore vidée"
+  videe-detail: "&7Vous avez gagné les &6{palier} paliers"
+  fermer: "&7Cliquez pour continuer"
 
 reprise:
   # {palier} {monnaie} {prix}
@@ -114,6 +171,16 @@ menu:
       - "&fle choisir fait &cperdre tous vos gains&f."
       - ""
       - "&7&o(( &6&oCliquez pour ouvrir ce coffre &8&o))"
+    # À la place, quand plusieurs coffres sont piégés. {nombre} : l'un des deux mots d'en dessous
+    lore-pieges:
+      - ""
+      - "&8• &f{nombre} des quatre coffres sont &cpiégés&f :"
+      - "&fen choisir un fait &cperdre tous vos gains&f."
+      - ""
+      - "&7&o(( &6&oCliquez pour ouvrir ce coffre &8&o))"
+    nombres:
+      "2": "Deux"
+      "3": "Trois"
     lore-sans-piege:
       - ""
       - "&8• &fAucun coffre n'est piégé à ce palier :"
@@ -129,7 +196,7 @@ menu:
     gagne: "&8&l« &6Bon choix : récompense ajoutée à votre cagnotte ! &8&l»"
     perdu: "&8&l« &cMauvais choix : c'est perdu ! &8&l»"
     pas-gagne: "&8&l« &7Vous n'avez pas choisi cette récompense. &8&l»"
-    pas-piege: "&8&l« &7Vous n'avez pas choisi le coffre piégé. &8&l»"
+    pas-piege: "&8&l« &7Ce coffre était piégé, vous l'avez évité. &8&l»"
   piege:
     nom: "&4&lC'est perdu !"
     # {resultat}

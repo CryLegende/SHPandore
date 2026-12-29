@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHPandore;
 
+import org.Cry_Legende.socle.Icones;
 import org.Cry_Legende.socle.NomsJeu;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.logging.Logger;
 
 /**
@@ -35,6 +37,64 @@ final class Reglages {
     record Reprise(Monnaie monnaie, long prix) {
     }
 
+    /**
+     * La partie en plein écran.
+     *
+     * @param taille    des textes, de la cagnotte et du curseur
+     * @param souris    vitesse du curseur ; 1 : celle du regard en jeu
+     * @param suspense  pas (un vingtième de seconde) entre le clic et l'ouverture, par palier : à la place 1, le premier
+     * @param affichage pas pendant lesquels un lot gagné reste devant le joueur
+     * @param sons      par moment, un ou plusieurs « nom volume hauteur » joués ensemble
+     */
+    record PleinEcran(boolean actif, double taille, double souris, int[] suspense, int affichage, Map<String, List<String>> sons) {
+
+        static PleinEcran lire(ConfigurationSection c) {
+            if (c == null) {
+                return new PleinEcran(false, 1, 1, new int[]{30}, 36, Map.of());
+            }
+            Map<String, List<String>> sons = new LinkedHashMap<>();
+            ConfigurationSection s = c.getConfigurationSection("sons");
+            if (s != null) {
+                for (String moment : s.getKeys(false)) {
+                    sons.put(moment, s.isList(moment) ? List.copyOf(s.getStringList(moment)) : List.of(s.getString(moment, "")));
+                }
+            }
+            return new PleinEcran(c.getBoolean("actif", true), Math.clamp(c.getDouble("taille", 1), 0.6, 1.1), Math.clamp(c.getDouble("souris", 1.2), 0.3, 4),
+                    attentes(c), Math.clamp(c.getInt("affichage-ticks", 36), 14, 200), Map.copyOf(sons));
+        }
+
+        /** Un seul nombre pour tous les paliers, ou un par tranche. Un palier oublié garde celui d'avant. */
+        private static int[] attentes(ConfigurationSection c) {
+            TreeMap<Integer, Integer> lues = new TreeMap<>();
+            ConfigurationSection s = c.getConfigurationSection("suspense-ticks");
+            if (s == null) {
+                lues.put(1, c.getInt("suspense-ticks", 30));
+            } else {
+                for (String tranche : s.getKeys(false)) {
+                    int[] b = Tranches.borne(tranche, "plein-ecran.suspense-ticks");
+                    for (int i = Math.max(1, b[0]); i <= Math.min(b[1], 1000); i++) {
+                        lues.put(i, s.getInt(tranche, 30));
+                    }
+                }
+            }
+            if (lues.isEmpty()) {
+                lues.put(1, 30);
+            }
+            int[] t = new int[lues.lastKey() + 1];
+            t[0] = Math.clamp(lues.firstEntry().getValue(), 6, 100);
+            for (int i = 1; i < t.length; i++) {
+                t[i] = lues.containsKey(i) ? Math.clamp(lues.get(i), 6, 100) : t[i - 1];
+            }
+            return t;
+        }
+
+        /** L'attente à ce palier ; après le dernier réglé, la sienne. */
+        int suspense(int palier) {
+            return suspense[Math.clamp(palier, 0, suspense.length - 1)];
+        }
+    }
+
+    final PleinEcran pleinEcran;
     final ConfigurationSection baseDeDonnees;
     final Reouverture reouverture;
     final int rappelSecondes;
@@ -85,6 +145,7 @@ final class Reglages {
     final Son sonRefus;
 
     Reglages(YamlConfiguration c, Logger log) {
+        pleinEcran = PleinEcran.lire(c.getConfigurationSection("plein-ecran"));
         baseDeDonnees = c.getConfigurationSection("base-de-donnees");
         reouverture = Reouverture.lire(c.getConfigurationSection("jeu"));
         rappelSecondes = Math.max(0, c.getInt("jeu.rappel-secondes"));
@@ -235,7 +296,8 @@ final class Reglages {
             if (r == null) {
                 throw new IllegalArgumentException(ou + " : une récompense attendue");
             }
-            Material icone = icone(r.getString("icone"), log, ou + ".icone");
+            String image = r.getString("icone", "");
+            Material icone = Icones.tete(image) ? Material.PLAYER_HEAD : icone(image, log, ou + ".icone");
             List<String> commandes = new ArrayList<>();
             if (r.isList("commandes")) {
                 commandes.addAll(r.getStringList("commandes"));
@@ -263,8 +325,9 @@ final class Reglages {
                     }
                 }
             }
-            out.put(id, new Recompense(id, out.size(), r.getString("nom", id), icone == null ? Material.PAPER : icone, r.getStringList("description"),
-                    List.copyOf(commandes), r.getString("ligne", ""), quantites, poids));
+            out.put(id, new Recompense(id, out.size(), r.getString("nom", id), icone == null ? Material.PAPER : icone, image, r.getStringList("description"),
+                    List.copyOf(commandes), r.getString("ligne", ""), r.getString("cagnotte.ensemble", ""), Math.max(1, r.getLong("cagnotte.valeur", 1)),
+                    Math.clamp(r.getInt("fete", -1), -1, 3), r.getBoolean("sombre"), quantites, poids));
         }
         for (int p = 1; p <= paliers; p++) {
             boolean une = false;

@@ -3,6 +3,7 @@ package org.Cry_Legende.sHPandore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.TextColor;
 import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -100,6 +101,41 @@ final class Textes {
     /** Un texte d'objet (nom, ligne de description) : couleurs, jamais en italique. */
     static Component objet(String texte) {
         return Couleurs.droit(degrades(texte));
+    }
+
+    /** Un nom de lot sans sa quantité ni ses « (s) » : « &eClé&8(&es&8) &eOrdinaire &8| &6x2 » devient « &eClé Ordinaire ». */
+    static String court(String nom) {
+        String s = nom.replaceAll("\\s*(&[0-9a-fk-or])*\\|.*$", "").replaceAll("(&[0-9a-f])?\\((&[0-9a-f])?s(&[0-9a-f])?\\)", "").trim();
+        String tete = s.matches("&[0-9a-f].*") ? s.substring(0, 2) : "&f";
+        return tete + s.replaceAll("&[0-9a-fk-or]", "").replaceAll("\\s+", " ").trim();
+    }
+
+    /** Le même nom, lisible sur un fond sombre : une première couleur presque noire est éclaircie. Ses « (s) » et sa barre restent discrets. */
+    static String clair(String nom) {
+        int i = nom.length() > 1 && nom.charAt(0) == '&' ? "08145".indexOf(nom.charAt(1)) : -1;
+        return i < 0 ? nom : "&" + "779cd".charAt(i) + nom.substring(2);
+    }
+
+    /** La première couleur d'un texte, pour éclairer ce qu'il nomme ; blanc s'il n'en a pas. Un gris sombre est éclairci : il ne se verrait pas la nuit. */
+    static int couleur(String texte) {
+        TextColor c = premiere(Couleurs.composant(degrades(texte)));
+        if (c == null) {
+            return 0xFFFFFF;
+        }
+        return c.value() == 0x555555 || c.value() == 0 ? 0xB9B2C8 : c.value();
+    }
+
+    private static TextColor premiere(Component c) {
+        if (c.color() != null) {
+            return c.color();
+        }
+        for (Component x : c.children()) {
+            TextColor t = premiere(x);
+            if (t != null) {
+                return t;
+            }
+        }
+        return null;
     }
 
     static List<Component> objets(List<String> lignes) {

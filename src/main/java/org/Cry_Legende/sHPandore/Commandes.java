@@ -18,7 +18,7 @@ import java.util.UUID;
 /** /pandore (les joueurs) et /shpandore (le staff, aussi depuis la console). */
 final class Commandes implements TabExecutor {
 
-    private static final List<String> SOUS_COMMANDES = List.of("reload", "play", "reset", "payouts", "resend");
+    private static final List<String> SOUS_COMMANDES = List.of("reload", "play", "reset", "screen", "payouts", "resend");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final SHPandore plugin;
@@ -102,6 +102,7 @@ final class Commandes implements TabExecutor {
             }
             case "play" -> jouerPour(sender, reste);
             case "reset" -> reinitialiser(sender, reste);
+            case "screen" -> ecran(sender, reste);
             case "payouts" -> remises(sender, reste);
             case "resend" -> remettre(sender, reste);
             default -> t.envoyer(sender, "commande.inconnue");
@@ -116,6 +117,23 @@ final class Commandes implements TabExecutor {
             }
         }
         return out;
+    }
+
+    /** Le plein écran ou le menu à cases, pour ce joueur : le bouton « Effets visuels » s'en sert, pour un jeu qui rame. */
+    private void ecran(CommandSender sender, String[] args) {
+        Textes t = plugin.textes();
+        boolean oui = args.length == 2 && args[0].equalsIgnoreCase("on");
+        if (args.length != 2 || !oui && !args[0].equalsIgnoreCase("off")) {
+            t.envoyer(sender, "commande.usage-screen");
+            return;
+        }
+        Player cible = Bukkit.getPlayerExact(args[1]);
+        if (cible == null) {
+            t.envoyer(sender, "commande.joueur-inconnu", "joueur", args[1]);
+            return;
+        }
+        plugin.parties().regler(cible, oui);
+        t.envoyer(sender, oui ? "commande.screen-on" : "commande.screen-off", "joueur", cible.getName());
     }
 
     private void jouerPour(CommandSender sender, String[] args) {
@@ -283,6 +301,12 @@ final class Commandes implements TabExecutor {
         } else if (permises.contains(args[0].toLowerCase(Locale.ROOT))) {
             if (args.length == 2 && List.of("play", "reset", "payouts").contains(args[0].toLowerCase(Locale.ROOT))) {
                 noms(out);
+            } else if (args[0].equalsIgnoreCase("screen")) {
+                if (args.length == 2) {
+                    out.addAll(List.of("on", "off"));
+                } else if (args.length == 3) {
+                    noms(out);
+                }
             } else if (args.length == 3 && args[0].equalsIgnoreCase("resend")) {
                 out.add(plugin.textes().texte("commande.mot-confirmer"));
             }

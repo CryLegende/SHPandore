@@ -1,8 +1,13 @@
 package org.Cry_Legende.sHPandore;
 
 import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,9 +21,12 @@ final class Parties {
 
     private final SHPandore plugin;
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+    /** Marque d'un joueur qui garde le menu à cases. */
+    private final NamespacedKey sansEcran;
 
     Parties(SHPandore plugin) {
         this.plugin = plugin;
+        sansEcran = new NamespacedKey(plugin, "sans-ecran");
     }
 
     Session session(UUID joueur) {
@@ -37,7 +45,9 @@ final class Parties {
         Session existante = sessions.get(p.getUniqueId());
         if (existante != null) {
             synchronized (existante) {
-                rouvrir(p, existante);
+                if (existante.spectacle == null) {
+                    rouvrir(p, existante);
+                }
             }
             return;
         }
@@ -63,16 +73,153 @@ final class Parties {
         Session s = new Session(p.getUniqueId(), p.getName(), plugin.reglages(), forcee, victoires);
         sessions.put(p.getUniqueId(), s);
         synchronized (s) {
-            plugin.menus().ouvrirJeu(p, s);
+            if (!pleinEcran(p, s)) {
+                plugin.menus().ouvrirJeu(p, s);
+            }
         }
     }
 
     private void rouvrir(Player p, Session s) {
+        if (s.phase == Session.Phase.CHOIX && pleinEcran(p, s)) {
+            return;
+        }
         switch (s.phase) {
             case GAGNOTTE -> plugin.menus().ouvrirGagnotte(p, s);
             case REPRISE -> plugin.menus().ouvrirReprise(p, s, reprise(s));
             default -> plugin.menus().ouvrirJeu(p, s);
         }
+    }
+
+    // ---- Plein écran ----
+
+    /** Montre la partie en plein écran, là où elle en est. Faux : elle se joue dans le menu à cases. */
+    private boolean pleinEcran(Player p, Session s) {
+        Ecrans e = plugin.ecrans();
+        return e != null && s.reglages.pleinEcran.actif() && !p.getPersistentDataContainer().has(sansEcran) && e.montrer(p, s, palierVu(s));
+    }
+
+    /** Coupe ou remet le plein écran d'un joueur connecté, et le garde pour ses prochaines connexions. Sa partie en cours finit comme elle a commencé. */
+    void regler(Player p, boolean pleinEcran) {
+        p.getScheduler().run(plugin, x -> {
+            if (pleinEcran) {
+                p.getPersistentDataContainer().remove(sansEcran);
+            } else {
+                p.getPersistentDataContainer().set(sansEcran, PersistentDataType.BYTE, (byte) 1);
+            }
+        }, null);
+    }
+
+    /** Il a cliqué un coffret. Le tirage est fait tout de suite : ce qui se joue ensuite à l'écran ne fait que le montrer. */
+    void choisir(Player p, Session s, int coffre) {
+        synchronized (s) {
+            if (sessions.get(s.joueur) == s && s.phase == Session.Phase.CHOIX && coffre >= 0 && coffre < 4) {
+                s.coffreCliquee = coffre;
+                jouer(p, s);
+            }
+        }
+    }
+
+    void continuer(Player p, Session s) {
+        synchronized (s) {
+            if (sessions.get(s.joueur) == s && s.phase == Session.Phase.GAGNE) {
+                suivant(p, s);
+            }
+        }
+    }
+
+    void partir(Player p, Session s) {
+        synchronized (s) {
+            if (sessions.get(s.joueur) == s && (s.phase == Session.Phase.CHOIX || s.phase == Session.Phase.GAGNE)) {
+                arreter(p, s);
+            }
+        }
+    }
+
+    /** Il a vu ses gains partir : l'écran se ferme, la suite vient dans {@link #ecranRendu}. */
+    void perduVue(Player p, Session s) {
+        synchronized (s) {
+            if (sessions.get(s.joueur) == s && s.phase == Session.Phase.PERDU && !reprisePossible(s)) {
+                perdre(p, s, true);
+            }
+        }
+    }
+
+    /** L'écran est rendu : fin de la partie, ou scène coupée (téléportation, mort). Une partie qui n'est pas finie attend le joueur. */
+    void ecranRendu(Player p, Session s, Spectacle spectacle) {
+        synchronized (s) {
+            if (s.spectacle == spectacle) {
+                s.spectacle = null;
+            }
+            if (sessions.get(s.joueur) != s) {
+                return;
+            }
+            switch (s.phase) {
+                case PERDU -> arreter(p, s);
+                case GAGNE, CHOIX -> {
+                    if (s.phase == Session.Phase.GAGNE) {
+                        suivant(p, s);
+                    }
+                    if (s.gagnes.isEmpty()) {
+                        annuler(p, s);
+                    } else if (sessions.get(s.joueur) == s) {
+                        plugin.textes().envoyer(p, "partie.interrompue");
+                    }
+                }
+                default -> {
+                    // menu de la cagnotte ou de la reprise, partie finie : rien à reprendre
+                }
+            }
+        }
+    }
+
+    private Spectacle.Palier palierVu(Session s) {
+        Reglages r = s.reglages;
+        int avant = 0;
+        for (int n = s.palier; r.sansPiegeActif && avant == 0 && n <= r.paliers; n++) {
+            if (Jeu.sansPiege(n, 0, true, r.sansPiegeTousLes)) {
+                avant = n - s.palier;
+                break;
+            }
+        }
+        return new Spectacle.Palier(s.palier, r.paliers, Menus.pieges(s), avant, plugin.record(s.joueur), cagnotteVue(s));
+    }
+
+    private static List<Spectacle.Lot> cagnotteVue(Session s) {
+        Map<String, Recompense> premieres = new LinkedHashMap<>();
+        Map<String, Long> totaux = new LinkedHashMap<>();
+        for (Session.Gagne g : Menus.regrouper(s)) {
+            String id = compte(g.recompense());
+            premieres.putIfAbsent(id, g.recompense());
+            totaux.merge(id, g.quantite() * g.recompense().valeur, Long::sum);
+        }
+        List<Spectacle.Lot> lots = new ArrayList<>();
+        premieres.forEach((id, r) -> lots.add(new Spectacle.Lot(id, r.objet(), r.nom, r.ensemble.isEmpty() ? "x" + totaux.get(id) : Nombres.entier(totaux.get(id)),
+            Textes.clair(r.ensemble.isEmpty() ? Textes.court(r.nom) : Textes.court(r.nom).substring(0, 2) + r.ensemble), Textes.couleur(r.nom), r.sombre)));
+        return lots;
+    }
+
+    private static String compte(Recompense r) {
+        return r.ensemble.isEmpty() ? r.id : "ensemble " + r.ensemble;
+    }
+
+    private static Spectacle.Lot lotVu(Recompense r, int quantite) {
+        return new Spectacle.Lot(compte(r), r.objet(), Textes.clair(Textes.remplacer(r.nom, "quantite", Integer.toString(quantite))), "x" + quantite, Textes.clair(Textes.court(r.nom)), Textes.couleur(r.nom), r.sombre);
+    }
+
+    /** À quel point son lot se fête, de 0 à 3 : ce que dit la configuration, ou sinon sa vraie chance à ce palier. */
+    private static int fete(Session s) {
+        Recompense r = s.coffres[s.coffreCliquee];
+        return r.fete >= 0 ? r.fete : Jeu.rarete(s.reglages.recompenses.values(), r, s.palier);
+    }
+
+    private Spectacle.Resultat resultatVu(Session s, boolean gagne) {
+        Spectacle.Lot[] lots = new Spectacle.Lot[4];
+        for (int i = 0; i < 4; i++) {
+            Recompense r = s.coffres[i];
+            lots[i] = r == null ? null : lotVu(r, r.quantite(s.palier));
+        }
+        return new Spectacle.Resultat(s.coffreCliquee, gagne, lots, gagne ? fete(s) : 0,
+                s.palier >= s.reglages.paliers, cagnotteVue(s), plugin.heureDeReouverture(s.joueur));
     }
 
     // ---- Clics ----
@@ -181,9 +328,9 @@ final class Parties {
             plugin.commencerDelai(s.joueur, System.currentTimeMillis());
         }
         ThreadLocalRandom hasard = ThreadLocalRandom.current();
-        boolean sansPiege = Menus.sansPiege(s);
-        boolean gagne = sansPiege || Jeu.gagne(r.chances[palier], hasard);
-        s.coffres = Jeu.coffres(r.recompenses.values(), palier, s.coffreCliquee, gagne, sansPiege, hasard);
+        int pieges = Menus.pieges(s);
+        boolean gagne = pieges == 0 || Jeu.gagne(r.chances[palier], hasard);
+        s.coffres = Jeu.coffres(r.recompenses.values(), palier, s.coffreCliquee, gagne, pieges, hasard);
         if (gagne) {
             Recompense rec = s.coffres[s.coffreCliquee];
             s.gagnes.put(palier, new Session.Gagne(rec, rec.quantite(palier)));
@@ -191,17 +338,24 @@ final class Parties {
                 s.victoiresForcees--;
             }
             s.phase = Session.Phase.GAGNE;
-            Reglages.jouer(r.sonGagne, p);
             plugin.remises().ecrirePartie(s, EN_COURS);
-            programmerSuite(p, s);
+            if (s.spectacle == null) {
+                Reglages.jouer(r.sonGagne, p);
+                programmerSuite(p, s);
+            }
         } else {
             s.phase = Session.Phase.PERDU;
-            Reglages.jouer(r.sonPerdu, p);
+            if (s.spectacle == null) {
+                Reglages.jouer(r.sonPerdu, p);
+            }
             if (reprisePossible(s)) {
                 plugin.remises().ecrirePartie(s, PERDU);
             } else {
                 plugin.remises().effacerPartie(s.joueur);
             }
+        }
+        if (s.spectacle != null) {
+            s.spectacle.resultat(resultatVu(s, gagne));
         }
         redessiner(p, s);
     }
@@ -232,6 +386,9 @@ final class Parties {
         s.phase = Session.Phase.CHOIX;
         s.coffres = null;
         s.coffreCliquee = -1;
+        if (s.spectacle != null) {
+            s.spectacle.palier(palierVu(s));
+        }
         redessiner(p, s);
     }
 
@@ -266,7 +423,16 @@ final class Parties {
         s.arreterTache();
         sessions.remove(s.joueur);
         plugin.textes().envoyer(p, "partie.annulee");
-        p.closeInventory();
+        refermer(p, s);
+    }
+
+    /** Le menu se ferme, ou la scène finit d'elle-même. */
+    private static void refermer(Player p, Session s) {
+        if (s.spectacle != null) {
+            s.spectacle.fermer();
+        } else if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menus.Ecran) {
+            p.closeInventory();
+        }
     }
 
     /** Le joueur repart avec sa cagnotte. */
@@ -274,8 +440,14 @@ final class Parties {
         s.phase = Session.Phase.FIN;
         s.arreterTache();
         sessions.remove(s.joueur);
+        int palier = s.pot().palier;
+        if (s.spectacle != null) {
+            s.spectacle.gains(palier, palier > plugin.record(s.joueur) && plugin.record(s.joueur) > 0);
+        }
         plugin.remises().terminer(s);
-        p.closeInventory();
+        if (s.spectacle == null) {
+            refermer(p, s);
+        }
     }
 
     /** Le joueur perd sa cagnotte. {@code reprisesRefusees} : le message dit qu'il n'y a plus de reprise. */
@@ -291,7 +463,7 @@ final class Parties {
         }
         t.envoyer(p, "partie.perdu", "palier", Integer.toString(palier));
         plugin.journal("partie", s.nom + " perdu au palier " + palier + " (cagnotte perdue : " + Remises.resume(s.pot()) + ")");
-        p.closeInventory();
+        refermer(p, s);
     }
 
     private static boolean reprisePossible(Session s) {
@@ -336,7 +508,9 @@ final class Parties {
                     s.coffres = null;
                     s.coffreCliquee = -1;
                     plugin.remises().ecrirePartie(s, EN_COURS);
-                    plugin.menus().ouvrirJeu(en, s);
+                    if (!pleinEcran(en, s)) {
+                        plugin.menus().ouvrirJeu(en, s);
+                    }
                 }
             });
         }

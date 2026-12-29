@@ -9,14 +9,22 @@
 # réglée à la connexion suivante.
 #
 # Récompenses (recompenses) : une entrée par récompense, avec
-#   nom, icone, description   Ce que montre le menu ({quantite} : la quantité du palier).
+#   nom, icone, description   Ce que montre le menu ({quantite} : la quantité du palier). icone : un objet du jeu, ou une tête par l'empreinte
+#                             de son image (texture-<empreinte>).
 #   commandes                 Commandes console qui la donnent : {joueur} {quantite}. Une ou plusieurs.
+#   cagnotte                  Facultatif, pour la cagnotte du plein écran : ensemble (un nom) et valeur. Les récompenses du même ensemble n'y font
+#                             qu'un lot, avec leur total (« 3 500 » pour deux chèques de 1 000 et un de 1 500).
+#   fete                      Facultatif, pour le plein écran : de 0 (sobre) à 3 (grande fête), quand ce lot est gagné. Absent : d'après sa chance de
+#                             sortir à ce palier.
+#   sombre                    Facultatif, pour le plein écran : true quand son image est presque noire (un générateur, une tête de Wither). Un
+#                             carreau clair est posé derrière elle, dans la cagnotte et au bilan.
 #   ligne                     Ligne écrite dans le chat à la remise ({quantite}), avant les commandes. Vide quand la
 #                             commande écrit déjà sa propre ligne (clés de SHCrates).
 #   paliers                   Par palier ou tranche (« 1-20 », « 60 ») : quantite (donnée) et poids (part du tirage,
 #                             0 ou absent : ne sort pas à ce palier). Le poids est relatif aux autres récompenses du palier.
 # Chances de gagner (chances-de-gagner) : pourcentage de chance de gagner chaque palier, par tranche. Chaque palier de 1
-# à jeu.paliers doit en avoir une.
+# à jeu.paliers doit en avoir une. Le nombre de coffres piégés annoncé au joueur la suit : un au-dessus de 62 %, deux de
+# 38 à 62 %, trois en dessous.
 #
 # Reprises (reprises) : payer pour continuer après un coffre piégé. Une entrée par numéro de reprise ou tranche
 # (« 1 » : la première reprise, « 2-3 » : la deuxième et la troisième) avec la monnaie et le prix. Sans entrée, perdre
@@ -33,6 +41,8 @@
 #   /shpandore play <joueur> [n]     Lance une partie pour un joueur en ligne, sans délai ; n : nombre de paliers
 #                                    gagnants forcés (aussi /pandore play <joueur> [n]).
 #   /shpandore reset <joueur>        Rend au joueur le droit de rejouer tout de suite.
+#   /shpandore screen <on|off> <joueur>  Le plein écran, ou le menu à cases, pour ce joueur ; gardé d'une connexion à l'autre. Le bouton
+#                                    « Effets visuels » de /settings s'en sert (SHVisualizer/config.yml, section effets).
 #   /shpandore payouts <joueur>      Les dernières remises du joueur : numéro, état, date, récompenses.
 #   /shpandore resend <numéro>       Donne une remise à un joueur en ligne. État ECHEC : seulement ce qui n'avait pas pu être
 #                                    donné. État REMIS (déjà donnée) : tout, en ajoutant « confirmer » à la fin.
@@ -40,8 +50,8 @@
 # Permissions :
 #   shpandore.use                    Jouer (tout le monde par défaut).
 #   shpandore.admin                  Toutes les sous-commandes (op par défaut).
-#   shpandore.admin.reload, shpandore.admin.play, shpandore.admin.reset, shpandore.admin.payouts,
-#   shpandore.admin.resend           Une par sous-commande.
+#   shpandore.admin.reload, shpandore.admin.play, shpandore.admin.reset, shpandore.admin.screen,
+#   shpandore.admin.payouts, shpandore.admin.resend  Une par sous-commande.
 #
 # Placeholders :
 #   %shpandore_statut%               Le texte du menu : « Cliquez pour ouvrir » ou le temps à attendre (messages.yml,
@@ -100,6 +110,142 @@ jeu:
     clignotement-ticks: 5
     # Ticks pendant lesquels une victoire reste affichée avant le palier suivant (le joueur peut cliquer pour passer).
     affichage-ticks: 100
+
+# La partie en plein écran : quatre coffrets en 3D dans un temple, visés à la souris. Demande packetevents. Un joueur Bedrock ou dont le jeu
+# est plus ancien que la 1.21.9 garde le menu à cases (section « menu »).
+plein-ecran:
+  actif: true
+  # Taille des textes, de la cagnotte et du curseur, de 0.6 à 1.1.
+  taille: 1.0
+  # Vitesse du curseur. 1 : celle du regard en jeu, qui suit déjà la sensibilité choisie par le joueur.
+  souris: 1.2
+  # Ticks (20 par seconde) entre le clic sur un coffret et son ouverture, par palier ou tranche de paliers : plus on monte, plus on retient son souffle. Un
+  # palier sans piège n'en prend jamais plus de 12. Un clic passe l'attente. Un seul nombre (« suspense-ticks: 30 ») : le même à tous les paliers.
+  suspense-ticks:
+    "1-5": 30
+    "6-15": 36
+    "16-60": 42
+  # Ticks pendant lesquels un lot gagné reste devant le joueur avant de rejoindre sa cagnotte. Un clic passe l'attente.
+  affichage-ticks: 40
+  # Sons par moment, joués ensemble : « nom volume hauteur ». Une liste vide : aucun son. La scène change elle-même la hauteur de ceux qui se
+  # suivent (les crans du sceau, les coffrets qui se posent, les lots du bilan).
+  sons:
+    # Le feu des vasques, toutes les deux ou trois secondes.
+    ambiance:
+      - "block.campfire.crackle 0.4 0.9"
+    portes:
+      - "block.piston.extend 0.5 0.5"
+    choc:
+      - "block.anvil.land 0.25 0.6"
+      - "entity.iron_golem.step 1 0.5"
+    sceau:
+      - "block.vault.insert_item 1 0.7"
+    cran:
+      - "block.comparator.click 0.5 1"
+    ouverture:
+      - "block.vault.open_shutter 1 0.6"
+      - "block.iron_door.open 0.4 0.5"
+    pose:
+      - "block.decorated_pot.place 0.7 0.7"
+      - "block.stone.place 0.5 0.6"
+    vise:
+      - "block.amethyst_block.step 0.6 1.5"
+    clic:
+      - "block.vault.insert_item 0.8 1.4"
+    # Le palier s'affiche : une note de plus en plus haute à mesure que le cercle au sol se remplit. Un palier sans piège a la sienne, « sans-piege ».
+    palier:
+      - "block.note_block.chime 0.5 0.79"
+    # L'attente avant l'ouverture : trois notes à un palier sans piège, un coeur qui bat aux autres.
+    attente:
+      - "block.note_block.chime 0.6 0.94"
+    coeur:
+      - "entity.warden.heartbeat 0.9 1.1"
+    # Pendant qu'il hésite devant un palier piégé et qu'il a des gains à perdre : tout bas, toutes les deux secondes, un peu plus vite de salle en salle.
+    hesite:
+      - "entity.warden.heartbeat 0.25 0.8"
+    gagne:
+      - "block.chest.open 0.7 1.2"
+      - "block.note_block.chime 0.9 1.19"
+    # Le lot gagné, du plus courant (0) au plus rare (3).
+    gagne-0:
+      - "entity.player.levelup 0.35 1.3"
+    gagne-1:
+      - "entity.player.levelup 0.45 1.1"
+      - "block.note_block.bell 0.7 1.5"
+    gagne-2:
+      - "entity.player.levelup 0.5 1"
+      - "block.note_block.bell 0.9 1.19"
+      - "entity.firework_rocket.twinkle 0.4 1.2"
+    gagne-3:
+      - "ui.toast.challenge_complete 0.5 1.1"
+      - "entity.firework_rocket.twinkle 0.6 1"
+    # Le nom d'un lot des plus rares s'écrase sur l'écran.
+    nom-rare:
+      - "entity.firework_rocket.large_blast 0.6 1.1"
+      - "block.anvil.land 0.2 1.3"
+    # Les autres coffrets s'ouvrent, et on découvre lequel était piégé.
+    couvercle:
+      - "block.chest.open 0.25 1.5"
+    piege-vu:
+      - "entity.vex.ambient 0.35 0.7"
+    # Le lot part vers la cagnotte, y arrive, et les coffrets s'envolent.
+    range:
+      - "item.bundle.insert 0.9 0.9"
+    envol:
+      - "entity.breeze.jump 0.25 1.3"
+    cagnotte:
+      - "entity.experience_orb.pickup 0.35 1.2"
+    # Un nombre défile, dans la cagnotte ou au bilan : un tic tous les deux ticks, de plus en plus haut.
+    compte:
+      - "block.note_block.hat 0.15 0.8"
+    sans-piege:
+      - "block.beacon.activate 0.6 1.4"
+      - "block.note_block.chime 0.8 1.19"
+    voyage:
+      - "block.portal.travel 0.15 1.8"
+      - "entity.breeze.slide 0.5 0.8"
+    # Le nom de la nouvelle salle se pose, de l'autre côté de la porte.
+    salle:
+      - "block.bell.use 0.35 1.3"
+      - "block.beacon.power_select 0.3 1.3"
+    # Le coffret piégé : le couvercle grince, les feux s'éteignent, les maux s'échappent.
+    grince:
+      - "block.wooden_door.open 0.6 0.5"
+    souffle:
+      - "block.fire.extinguish 0.6 0.8"
+    maux:
+      - "entity.vex.charge 1 0.6"
+      - "entity.ghast.scream 0.35 0.7"
+      - "entity.warden.sonic_boom 0.35 0.8"
+    # Le plus grand des maux fonce sur le joueur et l'avale.
+    avale:
+      - "entity.evoker_fangs.attack 0.7 0.6"
+      - "entity.warden.attack_impact 0.7 0.7"
+    emporte:
+      - "entity.phantom.flap 0.8 0.7"
+    perdu:
+      - "block.note_block.bass 0.6 0.6"
+      - "block.bell.resonate 0.5 0.6"
+    # Sur l'écran de la perte, l'heure où la boîte se rouvre s'affiche.
+    reouverture:
+      - "block.amethyst_block.chime 1 1.2"
+    gains:
+      - "entity.player.levelup 0.5 0.9"
+      - "block.beacon.power_select 0.5 1.4"
+    # Le tout dernier palier est gagné : la boîte est vidée.
+    videe:
+      - "ui.toast.challenge_complete 0.8 0.9"
+      - "entity.firework_rocket.large_blast 0.6 0.8"
+      - "block.bell.resonate 0.6 1"
+    # Les piédestaux rentrent dans le sol, et les gains prennent leur place.
+    socles:
+      - "block.piston.contract 0.35 0.5"
+    # Chaque lot du bilan, de plus en plus haut.
+    monte:
+      - "block.note_block.bell 0.6 0.7"
+    # Les portes se rouvrent sur le monde.
+    sortie:
+      - "block.vault.open_shutter 0.6 0.7"
 
 chances-de-gagner:
   "1-5": 80

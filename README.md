@@ -14,7 +14,9 @@
 
 ## Présentation
 
-Une fois par jour, un joueur ouvre la Boîte de Pandore avec `/pandore` : un menu de quatre coffres. Elle se rouvre pour tout le monde à minuit (`jeu.heure-de-reouverture` et `jeu.fuseau`) ; avec `jeu.reouverture: delai`, elle se rouvre pour chacun un nombre d'heures après son premier choix (`jeu.delai-heures`). À chaque palier il en choisit un. Une récompense l'amène au palier suivant et s'ajoute à sa cagnotte ; un coffre piégé lui fait tout perdre. Il peut s'arrêter à tout moment avec le bouton du haut du menu et repart alors avec sa cagnotte. Il y a 60 paliers (`jeu.paliers`) : plus on monte, plus les lots grossissent et plus les chances baissent. Tous les 5 paliers (`jeu.sans-piege`), aucun coffre n'est piégé. Les chances de gagner (`chances-de-gagner`) et les récompenses de chaque palier (`recompenses`, quantité et poids de tirage par tranche de paliers) se règlent dans `config.yml`.
+Une fois par jour, un joueur ouvre la Boîte de Pandore avec `/pandore` : un menu de quatre coffres. Elle se rouvre pour tout le monde à minuit (`jeu.heure-de-reouverture` et `jeu.fuseau`) ; avec `jeu.reouverture: delai`, elle se rouvre pour chacun un nombre d'heures après son premier choix (`jeu.delai-heures`). À chaque palier il en choisit un. Une récompense l'amène au palier suivant et s'ajoute à sa cagnotte ; un coffre piégé lui fait tout perdre. Il peut s'arrêter à tout moment avec le bouton du haut du menu et repart alors avec sa cagnotte. Il y a 60 paliers (`jeu.paliers`) : plus on monte, plus les lots grossissent et plus les chances baissent. Tous les 5 paliers (`jeu.sans-piege`), aucun coffre n'est piégé. Aux autres, le jeu annonce combien des quatre coffres sont piégés : un, deux ou trois, le nombre le plus proche de la vraie chance de gagner du palier. Les chances de gagner (`chances-de-gagner`) et les récompenses de chaque palier (`recompenses`, quantité et poids de tirage par tranche de paliers) se règlent dans `config.yml`.
+
+La partie se joue en plein écran : un temple, quatre coffrets en 3D, une flèche au bout de la souris. Rien ne change au tirage ni aux gains, la scène ne fait que les montrer, et un clic passe chaque attente. `plein-ecran.actif: false` revient au menu de quatre coffres pour tout le monde ; les joueurs Bedrock et ceux d'avant la 1.21.9 l'ont toujours. La taille des textes, la vitesse du curseur, la durée du suspense à chaque palier et les sons de chaque moment sont dans `plein-ecran` de `config.yml`, les textes dans `plein-ecran` de `messages.yml`. Une récompense peut dire comment elle s'y montre : `cagnotte` (compter plusieurs chèques en un seul total), `fete` (la force de la fête, de 0 à 3), `sombre` (un fond clair derrière une image presque noire).
 
 Les récompenses sont données par des commandes console, une ou plusieurs par récompense, avec `{joueur}` et `{quantite}`. Le menu, les sons et tous les textes se règlent dans `config.yml` et `messages.yml`.
 
@@ -41,6 +43,7 @@ HikariCP et le pilote MariaDB sont chargés par `libraries:` de `plugin.yml` ; l
 | `/shpandore reload` | — | Recharge `config.yml` et `messages.yml` ; rien ne change si l'un est invalide, et une partie en cours finit avec ses réglages. | `shpandore.admin.reload` |
 | `/shpandore play <joueur> [n]` | — | Comme ci-dessus. | `shpandore.admin.play` |
 | `/shpandore reset <joueur>` | — | Rend au joueur le droit de rejouer tout de suite. | `shpandore.admin.reset` |
+| `/shpandore screen <on\|off> <joueur>` | — | Le plein écran, ou le menu à quatre coffres, pour ce joueur ; gardé d'une connexion à l'autre. Le bouton « Effets visuels » de `/settings` s'en sert, pour un jeu qui rame. | `shpandore.admin.screen` |
 | `/shpandore payouts <joueur>` | — | Les dernières remises du joueur : numéro, état, date, récompenses. | `shpandore.admin.payouts` |
 | `/shpandore resend <numéro>` | — | Donne une remise à un joueur connecté : le reste d'une remise `ECHEC`, ou toute une remise déjà donnée avec `confirmer` à la fin. | `shpandore.admin.resend` |
 
@@ -55,6 +58,7 @@ Les sous-commandes de `/shpandore` marchent aussi depuis la console.
 | `shpandore.admin.reload` | Recharger les fichiers. | `op` |
 | `shpandore.admin.play` | Lancer une partie pour un joueur. | `op` |
 | `shpandore.admin.reset` | Rendre le droit de rejouer. | `op` |
+| `shpandore.admin.screen` | Couper ou remettre le plein écran d'un joueur. | `op` |
 | `shpandore.admin.payouts` | Voir les remises d'un joueur. | `op` |
 | `shpandore.admin.resend` | Remettre une remise. | `op` |
 

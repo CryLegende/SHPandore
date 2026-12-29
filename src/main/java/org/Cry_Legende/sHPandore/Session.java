@@ -43,7 +43,7 @@ final class Session {
     int reprises;
     /** La case du coffre cliqué (index 0 à 3) pendant la révélation. */
     int coffreCliquee = -1;
-    /** Ce que contiennent les quatre coffres après la révélation (null : le coffre piégé), null avant. */
+    /** Ce que contiennent les quatre coffres après la révélation (null : un coffre piégé), null avant. */
     Recompense[] coffres;
     final TreeMap<Integer, Gagne> gagnes = new TreeMap<>();
     BukkitTask tache;
@@ -53,6 +53,8 @@ final class Session {
     /** Un paiement de reprise attend sa réponse. */
     boolean paiementEnCours;
     int clignote;
+    /** Ce qui montre la partie en plein écran ; null : elle se joue dans le menu à cases. */
+    volatile Spectacle spectacle;
     private long dernierInstant;
 
     Session(UUID joueur, String nom, Reglages reglages, boolean forcee, int victoiresForcees) {

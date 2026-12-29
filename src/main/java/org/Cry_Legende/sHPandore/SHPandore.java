@@ -40,6 +40,8 @@ public final class SHPandore extends JavaPlugin {
     private Remises remises;
     private Paiement paiement;
     private LienPapi papi;
+    /** null : packetevents absent, ou scène illisible ; les parties se jouent alors dans le menu à cases. */
+    private Ecrans ecrans;
 
     /** Premier choix de la dernière partie de chaque joueur (millisecondes) : lu dans la mémoire, jamais dans la base. */
     private final Map<UUID, Long> delais = new ConcurrentHashMap<>();
@@ -89,6 +91,13 @@ public final class SHPandore extends JavaPlugin {
         parties = new Parties(this);
         remises = new Remises(this);
         paiement = new Paiement(this);
+        if (getServer().getPluginManager().isPluginEnabled("packetevents")) {
+            try {
+                ecrans = new Ecrans(this);
+            } catch (Exception | LinkageError e) {
+                getLogger().log(Level.SEVERE, "Plein écran indisponible, les parties se jouent dans le menu", e);
+            }
+        }
         getServer().getPluginManager().registerEvents(new Ecouteurs(this), this);
         Commandes commandes = new Commandes(this);
         for (String nom : List.of("pandore", "shpandore")) {
@@ -130,6 +139,9 @@ public final class SHPandore extends JavaPlugin {
             base.presser();
             parties.toutesFinies();
             remises.arreter();
+            if (ecrans != null) {
+                ecrans.arreter();
+            }
             fil.shutdown();
             try {
                 if (!fil.awaitTermination(10, TimeUnit.SECONDS)) {
@@ -351,6 +363,10 @@ public final class SHPandore extends JavaPlugin {
 
     Remises remises() {
         return remises;
+    }
+
+    Ecrans ecrans() {
+        return ecrans;
     }
 
     Paiement paiement() {
