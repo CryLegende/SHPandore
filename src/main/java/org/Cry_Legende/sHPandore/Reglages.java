@@ -40,8 +40,8 @@ final class Reglages {
     /**
      * La partie en plein écran.
      *
-     * @param taille    des textes, de la cagnotte et de la flèche
-     * @param souris    plus elle est grande, plus une petite poussée de la souris suffit pour faire sauter la flèche
+     * @param taille    des textes, de la cagnotte et du curseur
+     * @param souris    plus elle est grande, plus une petite poussée de la souris suffit pour faire sauter le curseur
      * @param suspense  pas (un vingtième de seconde) entre le clic et l'ouverture, par palier : à la place 1, le premier
      * @param affichage pas pendant lesquels un lot gagné reste devant le joueur
      * @param chargement secondes laissées au décor pour arriver chez lui, avant de passer au menu

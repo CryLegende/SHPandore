@@ -4,7 +4,7 @@ import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.ecran.PleinEcran;
 import net.kyori.adventure.text.Component;
 
-/** Le bouton du bas : une plaque au filet d'or, qui grossit et prend la couleur de ce qu'elle fait quand la flèche est dessus. */
+/** Le bouton du bas : une plaque au filet d'or, qui grossit et prend la couleur de ce qu'elle fait quand le curseur est dessus. */
 final class Bouton {
 
     enum Genre {
@@ -19,7 +19,7 @@ final class Bouton {
 
     private static final int PLAQUE = 0xEE261448, FILET = 0xFFC08F2C, FILET_VISE = 0xFFFFE08A;
     private static final double MARGE = 0.030, EPAIS = 0.0042;
-    /** De combien il grossit quand la flèche est dessus. */
+    /** De combien il grossit quand le curseur est dessus. */
     private static final double VISE = 1.06;
 
     private final Suite suite;
@@ -66,7 +66,7 @@ final class Bouton {
         poser(0.000001, 3);
     }
 
-    /** Son bord droit, une fois visé : la pointe de la flèche s'y pose sans toucher la dernière lettre. */
+    /** Son bord droit, une fois visé : la pointe du curseur s'y pose sans toucher la dernière lettre. */
     double bout() {
         return large / 2 * VISE - 0.004;
     }

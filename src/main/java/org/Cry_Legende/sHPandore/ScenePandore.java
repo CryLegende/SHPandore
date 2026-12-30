@@ -4,6 +4,7 @@ import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import net.kyori.adventure.text.Component;
 import org.Cry_Legende.socle.Couleurs;
+import org.Cry_Legende.socle.ecran.Curseur;
 import org.Cry_Legende.socle.ecran.Decor;
 import org.Cry_Legende.socle.ecran.Modele;
 import org.Cry_Legende.socle.ecran.PleinEcran;
@@ -22,7 +23,7 @@ import java.util.function.IntConsumer;
 
 /**
  * Une partie de Boîte de Pandore en plein écran. Des portes se ferment sur le joueur et se rouvrent sur un temple, la nuit : quatre coffrets
- * identiques, et une flèche d'or qui saute de l'un à l'autre, ou sur le bouton du bas, quand il pousse sa souris. Celui qu'elle désigne se soulève et s'entrouvre ; celui qu'il
+ * identiques, et un curseur qui saute de l'un à l'autre, ou sur le bouton du bas, quand il pousse sa souris. Celui qu'il désigne se soulève et s'entrouvre ; celui qu'il
  * ouvre lui donne un lot, ou libère les maux qui emportent sa cagnotte.
  * <p>
  * Rien ne se décide ici : au clic, le jeu a déjà fait son tirage ({@link Jeu#choisir}), la scène ne fait que le montrer. Un clic passe l'attente.
@@ -86,7 +87,7 @@ final class ScenePandore implements Scene, Spectacle {
     private PleinEcran.Piece voile, brume;
     private Ecriteau titre, total, sous, nom;
     private Bouton bouton;
-    private Fleche fleche;
+    private Curseur curseur;
     private Cagnotte cagnotte;
 
     /** Ce qui couvre l'écran l'a fait chez lui aussi. */
@@ -102,12 +103,12 @@ final class ScenePandore implements Scene, Spectacle {
     private boolean fini, nouveauRecord;
     /** Il a déjà passé une attente d'un clic : inutile de lui redire que c'est possible. */
     private boolean saitPasser;
-    /** Les coffrets de 0 à 3, le bouton du bas, ou rien ({@code -1}). {@code vise} : ce que la flèche désigne à l'écran. */
+    /** Les coffrets de 0 à 3, le bouton du bas, ou rien ({@code -1}). {@code vise} : ce que le curseur désigne à l'écran. */
     private int choisi = -1, vise = -1;
     private static final int BAS = 4;
     /** Le choix où il en est : sa souris le fait sauter de l'un à l'autre. */
     private Pointeur pointeur;
-    /** Il a déjà fait sauter la flèche ou ouvert un coffret : il sait ce que fait un clic. */
+    /** Il a déjà fait sauter le curseur ou ouvert un coffret : il sait ce que fait un clic. */
     private boolean saitChoisir;
     /** {@code coup} : un choc net, vers le bas, qui remonte et s'éteint. {@code secousse} : un tremblement. */
     private double camX, camY, camZ, versX, versY, versZ, secousse, coup;
@@ -291,6 +292,7 @@ final class ScenePandore implements Scene, Spectacle {
             suite.fragile = e.fragile();
         }
         suite.avancer(t);
+        if (curseur != null) curseur.avancer();
         neuf = false;
         switch (etat) {
             case ENTREE -> entree();
@@ -484,7 +486,7 @@ final class ScenePandore implements Scene, Spectacle {
         nom = new Ecriteau(plan, suite, TEXTES - 0.004, 0, CAGNOTTE_Y * k());
         bouton = new Bouton(plan, suite, BOUTON_Y * k(), BOUTON * k(), TEXTES);
         cagnotte = new Cagnotte(plan, suite, textes.texte("plein-ecran.cagnotte"), CAGNOTTE_Y * k(), k(), LOTS, TEXTES, part -> son("compte", 1 + part));
-        fleche = new Fleche(plan, suite, objet(new org.bukkit.inventory.ItemStack(Material.SPECTRAL_ARROW)), 0.108 * k(), CURSEUR);
+        curseur = plan.curseur(0.082 * k(), CURSEUR);
         Pointeur.Choix[] choix = new Pointeur.Choix[5];
         for (int i = 0; i < 4; i++) {
             double[] p = leve(i);
@@ -639,7 +641,7 @@ final class ScenePandore implements Scene, Spectacle {
             aller(Etat.CHOIX);
             montrerBouton();
             double[] p = place(pointeur.ici());
-            fleche.montrer(p[0], p[1]);
+            curseur.montrer(p[0], p[1]);
             viser(pointeur.ici());
         }
     }
@@ -691,7 +693,7 @@ final class ScenePandore implements Scene, Spectacle {
     }
 
     private void choix() {
-        // celui qui finissait de se poser quand la flèche était déjà sur lui
+        // celui qui finissait de se poser quand le curseur était déjà sur lui
         if (vise >= 0 && vise < 4) coffres[vise].viser(true);
         // il a quelque chose à perdre : un coeur bat tout bas pendant qu'il hésite, un peu plus vite de salle en salle, puis se tait s'il s'est éloigné de son clavier
         if (!palier.sansPiege() && !cagnotte.vide() && d < 1200 && d % Math.max(24, 40 - 3 * salle(palier.numero())) == 12) {
@@ -707,17 +709,17 @@ final class ScenePandore implements Scene, Spectacle {
         sous.cacher(ticks);
     }
 
-    // ------------------------------------------------------------------ la flèche
+    // ------------------------------------------------------------------ curseur
 
     @Override
     public void souris(PleinEcran ecran, double droite, double bas) {
         e = ecran;
-        // pendant que les coffrets tombent, il peut déjà choisir : la flèche apparaîtra là
+        // pendant que les coffrets tombent, il peut déjà choisir : le curseur apparaîtra là
         if (etat != Etat.CHOIX && etat != Etat.ARRIVEE || !pointeur.bouger(droite, bas)) return;
         saitChoisir = true;
         if (etat == Etat.ARRIVEE) return;
         double[] p = place(pointeur.ici());
-        fleche.sauter(p[0], p[1]);
+        curseur.sauter(p[0], p[1]);
         viser(pointeur.ici());
     }
 
@@ -726,11 +728,11 @@ final class ScenePandore implements Scene, Spectacle {
         return ecran(coffres[i].x, Coffre.SOCLE + 0.47, coffres[i].z + 0.36, 0, 0, 0);
     }
 
-    /** Où se pose la pointe de la flèche : sous le soleil du coffret, ou au bout du bouton, pour ne rien cacher de son texte. */
+    /** Où se pose la pointe du curseur : au bord du soleil du coffret, assez haut pour que son contour doré ne passe pas devant, ou au bout du bouton, pour ne rien cacher de son texte. */
     private double[] place(int c) {
         if (c == BAS) return new double[]{bouton.bout(), (BOUTON_Y + 0.020) * k()};
         double[] p = leve(c);
-        return new double[]{p[0] + 0.030, p[1]};
+        return new double[]{p[0] + 0.022, p[1] + 0.024};
     }
 
     private void viser(int c) {
@@ -756,7 +758,7 @@ final class ScenePandore implements Scene, Spectacle {
                 son("clic");
                 if (part) jeu.partir.run();
                 else jeu.choisir.accept(choisi);
-                fleche.cacher();
+                curseur.cacher();
                 bouton.cacher();
                 nom.cacher(3);
                 vise = -1;
@@ -1157,7 +1159,7 @@ final class ScenePandore implements Scene, Spectacle {
             son("portes");
             cadrer(0, 0, 0);
             bouton.cacher();
-            fleche.cacher();
+            curseur.cacher();
             suite.oublier(dedans);
             dedans.attendre();
             suite.dans(DEPART, dedans, () -> {
