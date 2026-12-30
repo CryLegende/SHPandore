@@ -44,13 +44,14 @@ final class Reglages {
      * @param souris    vitesse du curseur ; 1 : celle du regard en jeu
      * @param suspense  pas (un vingtième de seconde) entre le clic et l'ouverture, par palier : à la place 1, le premier
      * @param affichage pas pendant lesquels un lot gagné reste devant le joueur
+     * @param chargement secondes laissées au décor pour arriver chez lui, avant de passer au menu
      * @param sons      par moment, un ou plusieurs « nom volume hauteur » joués ensemble
      */
-    record PleinEcran(boolean actif, double taille, double souris, int[] suspense, int affichage, Map<String, List<String>> sons) {
+    record PleinEcran(boolean actif, double taille, double souris, int[] suspense, int affichage, int chargement, Map<String, List<String>> sons) {
 
         static PleinEcran lire(ConfigurationSection c) {
             if (c == null) {
-                return new PleinEcran(false, 1, 1, new int[]{30}, 36, Map.of());
+                return new PleinEcran(false, 1, 1, new int[]{30}, 36, 10, Map.of());
             }
             Map<String, List<String>> sons = new LinkedHashMap<>();
             ConfigurationSection s = c.getConfigurationSection("sons");
@@ -60,7 +61,7 @@ final class Reglages {
                 }
             }
             return new PleinEcran(c.getBoolean("actif", true), Math.clamp(c.getDouble("taille", 1), 0.6, 1.1), Math.clamp(c.getDouble("souris", 1.2), 0.3, 4),
-                    attentes(c), Math.clamp(c.getInt("affichage-ticks", 36), 14, 200), Map.copyOf(sons));
+                    attentes(c), Math.clamp(c.getInt("affichage-ticks", 36), 14, 200), Math.clamp(c.getInt("chargement-secondes", 10), 3, 60), Map.copyOf(sons));
         }
 
         /** Un seul nombre pour tous les paliers, ou un par tranche. Un palier oublié garde celui d'avant. */

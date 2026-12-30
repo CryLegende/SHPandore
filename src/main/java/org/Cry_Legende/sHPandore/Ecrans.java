@@ -3,6 +3,7 @@ package org.Cry_Legende.sHPandore;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import org.Cry_Legende.socle.ecran.Modele;
 import org.Cry_Legende.socle.ecran.Scenes;
+import org.Cry_Legende.socle.ecran.Vue;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryType;
 
@@ -38,11 +39,16 @@ final class Ecrans {
         scenes.arreter();
     }
 
+    /** Une scène, d'ici ou d'un autre plugin, a déjà son écran. */
+    static boolean occupe(Player p) {
+        return Vue.prise(p);
+    }
+
     /** Montre cette partie. Faux : son jeu ne sait pas le faire, ou une autre scène a déjà son écran. */
     boolean montrer(Player p, Session s, Spectacle.Palier depart) {
         Parties parties = plugin.parties();
         ScenePandore.Jeu jeu = new ScenePandore.Jeu(i -> surSonFil(p, j -> parties.choisir(j, s, i)), () -> surSonFil(p, j -> parties.continuer(j, s)),
-                () -> surSonFil(p, j -> parties.partir(j, s)), () -> surSonFil(p, j -> parties.perduVue(j, s)));
+                () -> surSonFil(p, j -> parties.partir(j, s)), () -> surSonFil(p, j -> parties.perduVue(j, s)), () -> s.dansLeMenu = true);
         ScenePandore scene = new ScenePandore(s.reglages.pleinEcran, plugin.textes(), modeles, jeu, depart, !connus.contains(p.getUniqueId()));
         if (p.getOpenInventory().getType() != InventoryType.CRAFTING) {
             p.closeInventory();

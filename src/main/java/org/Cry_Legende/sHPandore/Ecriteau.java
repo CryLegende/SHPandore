@@ -17,16 +17,19 @@ final class Ecriteau {
     private double demi;
     private boolean la, pale;
 
-    Ecriteau(PleinEcran.Plan plan, Suite suite, double loin) {
+    /** Il naît là où il servira d'abord : si ses deux premiers ordres arrivent ensemble, il ne traverse pas l'écran depuis le milieu. */
+    Ecriteau(PleinEcran.Plan plan, Suite suite, double loin, double x, double y) {
         this.suite = suite;
         this.loin = loin;
-        piece = plan.texte(Component.text(" "), 0, 0, RIEN, loin);
+        this.x = x;
+        this.y = y;
+        piece = plan.texte(Component.text(" "), x, y, RIEN, loin);
     }
 
     /** @param y milieu des capitales ; @param point taille d'un point de la police */
     void montrer(Component texte, double x, double y, double point) {
         placer(texte, x, y, point);
-        suite.dans(1, this, () -> poser(1, 4));
+        suite.dans(suite.air(), this, () -> poser(1, 4));
     }
 
     /** Pareil, après {@code attente} pas, et accroché à ce qui le précède : il grandit depuis son bord gauche. {@code large} : sa largeur. */
@@ -40,8 +43,8 @@ final class Ecriteau {
     /** Un titre : il dépasse sa taille puis s'y pose. Il grandit vers le haut, son pied ne bouge pas. */
     void claquer(Component texte, double x, double y, double point) {
         placer(texte, x, y, point);
-        suite.dans(1, this, () -> poser(1.12, 4));
-        suite.dans(5, this, () -> poser(1, 3));
+        suite.dans(suite.air(), this, () -> poser(1.12, 4));
+        suite.dans(suite.air() + 4, this, () -> poser(1, 3));
     }
 
     /** Le bord d'un écran normal, moins une marge. */

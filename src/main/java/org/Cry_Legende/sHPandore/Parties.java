@@ -51,6 +51,11 @@ final class Parties {
             }
             return;
         }
+        if (plugin.ecrans() != null && Ecrans.occupe(p)) {
+            // ses gains ou une box sont encore à l'écran : le menu s'ouvrirait par-dessus
+            t.envoyer(p, "ouverture.ecran-pris");
+            return;
+        }
         if (!plugin.peutJouer(p.getUniqueId())) {
             t.envoyer(p, "ouverture.attente", "temps", Nombres.duree(plugin.restantSecondes(p.getUniqueId())),
                     "heure", plugin.heureDeReouverture(p.getUniqueId()));
@@ -95,7 +100,7 @@ final class Parties {
     /** Montre la partie en plein écran, là où elle en est. Faux : elle se joue dans le menu à cases. */
     private boolean pleinEcran(Player p, Session s) {
         Ecrans e = plugin.ecrans();
-        return e != null && s.reglages.pleinEcran.actif() && !p.getPersistentDataContainer().has(sansEcran) && e.montrer(p, s, palierVu(s));
+        return e != null && !s.dansLeMenu && s.reglages.pleinEcran.actif() && !p.getPersistentDataContainer().has(sansEcran) && e.montrer(p, s, palierVu(s));
     }
 
     /** Coupe ou remet le plein écran d'un joueur connecté, et le garde pour ses prochaines connexions. Sa partie en cours finit comme elle a commencé. */
@@ -158,6 +163,11 @@ final class Parties {
                 case GAGNE, CHOIX -> {
                     if (s.phase == Session.Phase.GAGNE) {
                         suivant(p, s);
+                    }
+                    if (s.dansLeMenu && s.phase == Session.Phase.CHOIX) {
+                        plugin.textes().envoyer(p, "partie.connexion-lente");
+                        plugin.menus().ouvrirJeu(p, s);
+                        return;
                     }
                     if (s.gagnes.isEmpty()) {
                         annuler(p, s);

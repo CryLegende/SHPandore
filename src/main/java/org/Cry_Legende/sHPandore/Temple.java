@@ -72,20 +72,17 @@ final class Temple {
         return Bukkit.createBlockData("minecraft:" + nom);
     }
 
-    /** Le décor naît en plusieurs pas, derrière les portes. Vrai quand tout est là. */
-    boolean naitre(int etape, Modele vasque) {
-        switch (etape) {
-            case 0 -> murs();
-            case 1 -> sol();
-            case 2 -> colonnes();
-            case 3 -> porte();
-            default -> {
-                cercle();
-                vasques(vasque);
-                return true;
-            }
-        }
-        return false;
+    /** Tout le décor, déjà de la couleur de cette salle : repeint ensuite, il pèserait un tiers de plus. {@code sansPiege} : ses feux sont bleus. */
+    void naitre(Modele vasque, int salle, boolean sansPiege) {
+        teindre(salle);
+        calme = sansPiege;
+        lueur = sansPiege ? 0x4FD8FF : 0xFFA63D;
+        murs();
+        sol();
+        colonnes();
+        porte();
+        cercle();
+        vasques(vasque);
     }
 
     // ------------------------------------------------------------------ construction
@@ -117,23 +114,26 @@ final class Temple {
         double l = 1.3, p = 0.95;
         for (int i = -7; i < 7; i++) for (int k = -4; k < 5; k++) {
             double cx = (i + 0.5) * l, cz = (k + 0.5) * p;
-            dalles.add(new Dalle(d.fixe.aplat(cx, 0, cz, l - 0.025, p - 0.025, Decor.AU_SOL, 0xFF000000), cx, cz, hasard.nextDouble()));
+            double part = hasard.nextDouble();
+            dalles.add(new Dalle(d.fixe.aplat(cx, 0, cz, l - 0.025, p - 0.025, Decor.AU_SOL, dalle(cx, cz, part)), cx, cz, part));
         }
         // au-delà, le sol se perd dans le noir et la brume ; en deux moitiés, dessinées avant tout ce qui est transparent. Vers le joueur, il va jusque sous la
         // caméra quand elle entre dans une salle, trois blocs en arrière de sa place
         double[] z = {10, 5 * p, -4 * p, -6, -9, FOND};
         for (int i = 0; i + 1 < z.length; i++) for (int c = -1; c <= 1; c += 2) {
-            if (i == 1) murs.add(new Bande(d.fixe.aplat(c * 12.05, -0.004, (z[i] + z[i + 1]) / 2, 5.9, z[i] - z[i + 1], Decor.AU_SOL, 0xFF000000 | NUIT), 0.75, 1));
-            else murs.add(new Bande(d.fixe.aplat(c * 7.5, -0.004, (z[i] + z[i + 1]) / 2, 15, z[i] - z[i + 1] + 0.01, Decor.AU_SOL, 0xFF000000 | NUIT), i == 0 ? 0.95 : 0.62 - 0.16 * (i - 2), 1));
+            double part = i == 1 ? 0.75 : i == 0 ? 0.95 : 0.62 - 0.16 * (i - 2);
+            if (i == 1) murs.add(new Bande(d.fixe.aplat(c * 12.05, -0.004, (z[i] + z[i + 1]) / 2, 5.9, z[i] - z[i + 1], Decor.AU_SOL, mur(part, 1)), part, 1));
+            else murs.add(new Bande(d.fixe.aplat(c * 7.5, -0.004, (z[i] + z[i + 1]) / 2, 15, z[i] - z[i + 1] + 0.01, Decor.AU_SOL, mur(part, 1)), part, 1));
         }
         // sous les dalles : leurs joints
         for (int c = -1; c <= 1; c += 2) d.fixe.aplat(c * 4.55, -0.003, p / 2, 9.1, 9 * p, Decor.AU_SOL_LOIN, 0xFF020105);
     }
 
-    private int dalle(Dalle x) {
-        double milieu = Math.exp(-(x.x * x.x / 14 + x.z * x.z / 3.2)), feu = eteint ? 0 : Math.max(Math.exp(-(Math.pow(x.x - FEU_X, 2) / 2 + Math.pow(x.z + 0.3, 2) / 2)), Math.exp(-(Math.pow(x.x + FEU_X, 2) / 2 + Math.pow(x.z + 0.3, 2) / 2)));
-        int c = Allure.melange(0x0B0814, Allure.melange(0x3A3350, teinte, sature), (eteint ? 0.18 : penombre ? 0.4 : 0.62) * milieu + 0.07 * x.hasard);
-        return 0xFF000000 | Allure.melange(c, lueur, 0.42 * feu * (0.8 + 0.3 * x.hasard)) & 0xFFFFFF;
+    private int dalle(double x, double z, double part) {
+        double milieu = Math.exp(-(x * x / 14 + z * z / 3.2)), feu = eteint ? 0 : Math.max(Math.exp(-(Math.pow(x - FEU_X, 2) / 2 + Math.pow(z + 0.3, 2) / 2)), Math.exp(-(Math.pow(x + FEU_X, 2) / 2 + Math.pow(z + 0.3, 2) / 2)));
+        int c = Allure.melange(0x0B0814, Allure.melange(0x3A3350, teinte, sature), (eteint ? 0.18 : penombre ? 0.4 : 0.62) * milieu + 0.07 * part);
+        c = 0xFF000000 | Allure.melange(c, lueur, 0.42 * feu * (0.8 + 0.3 * part)) & 0xFFFFFF;
+        return 0xFF000000 | Allure.melange(0x030208, c & 0xFFFFFF, 1 - 0.8 * nuit);
     }
 
     /** Un bloc, et l'éclairage qu'il a quand rien ne menace : la nuit de la perte le baisse. */
@@ -198,10 +198,9 @@ final class Temple {
     private void vasques(Modele vasque) {
         for (int c = -1; c <= 1; c += 2) {
             vasques.add(d.fixe.acteur(vasque, c * FEU_X, 0, FEU_Z, 1.02, 0));
-            feux.add(d.fixe.bloc(FEU, c * FEU_X, 1.52, FEU_Z, 0.82, 0.95, 0.82, null, 15));
+            feux.add(d.fixe.bloc(calme ? FEU_CALME : FEU, c * FEU_X, 1.52, FEU_Z, 0.82, 0.95, 0.82, null, 15));
         }
         for (int i = 0; i < 16; i++) etincelles.add(d.fixe.aplat(0, -1, 0, 0.02, 0.02, null, 0xFF000000 | OR));
-        peindre(0);
     }
 
     // ------------------------------------------------------------------ vie
@@ -223,12 +222,16 @@ final class Temple {
 
     /** La salle change de couleur tous les cinq paliers : les murs, le sol au milieu et le cercle. */
     void salle(int numero, int ticks) {
+        teindre(numero);
+        allumes = -1;
+        peindre(ticks);
+    }
+
+    private void teindre(int numero) {
         double[] c = SALLES[Math.floorMod(numero, SALLES.length)];
         teinte = Allure.teinte(c[0], 0.80, c[1]);
         sature = numero == 0 ? 0.35 : 0.62;
         or = numero == 0 ? OR : Allure.melange(Allure.teinte(c[0], 0.42, 1), OR, 0.15);
-        allumes = -1;
-        peindre(ticks);
     }
 
     /** La nuit tombe : chaque bloc perd de sa lumière, le portail aussi. Rien ne passe devant la caméra. {@code part} de 0 à 1. */
@@ -297,7 +300,7 @@ final class Temple {
 
     private void peindre(int ticks) {
         double nuit = (eteint ? 0.35 : penombre ? 0.5 : 1) * (1 - 0.8 * this.nuit);
-        for (Dalle x : dalles) x.aplat.couleur(0xFF000000 | Allure.melange(0x030208, dalle(x) & 0xFFFFFF, 1 - 0.8 * this.nuit), ticks);
+        for (Dalle x : dalles) x.aplat.couleur(dalle(x.x, x.z, x.hasard), ticks);
         for (Bande b : murs) b.aplat.couleur(mur(b.part, b.force * nuit), ticks);
     }
 

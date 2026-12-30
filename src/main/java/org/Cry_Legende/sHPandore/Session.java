@@ -55,6 +55,8 @@ final class Session {
     int clignote;
     /** Ce qui montre la partie en plein écran ; null : elle se joue dans le menu à cases. */
     volatile Spectacle spectacle;
+    /** Sa connexion n'a pas pu charger le plein écran : cette partie se joue dans le menu à cases. */
+    volatile boolean dansLeMenu;
     private long dernierInstant;
 
     Session(UUID joueur, String nom, Reglages reglages, boolean forcee, int victoiresForcees) {

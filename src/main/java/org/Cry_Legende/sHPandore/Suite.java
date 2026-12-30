@@ -11,6 +11,15 @@ final class Suite {
 
     private final List<Geste> gestes = new ArrayList<>();
     private int t;
+    /** La connexion du joueur est petite : ce qui n'ajoute qu'une nuance ne part pas, pour que le reste arrive à l'heure. */
+    boolean lente;
+    /** Elle décroche : un mouvement part en un seul long envoi, sinon il se jouerait en deux images quand tout arrive ensemble. */
+    boolean fragile;
+
+    /** Pas à laisser entre la naissance d'une pièce, ou sa mise en place, et son premier mouvement : ils ne doivent pas arriver chez lui dans le même tick. */
+    int air() {
+        return fragile ? 3 : 1;
+    }
 
     void dans(int pas, Object de, Runnable quoi) {
         if (pas <= 0) quoi.run();

@@ -88,6 +88,11 @@ final class Portes {
         placer(BORD, 0, LOIN, 0);
     }
 
+    /** Un reflet passe sur les tranches d'or, là où elles se touchent : derrière, quelque chose se prépare. */
+    void luire(boolean oui, int ticks) {
+        for (Bout b : bouts) if (b.x < 0.03) b.piece.fond(oui ? OR_CLAIR : OR, ticks);
+    }
+
     private boolean cachees;
 
     /** Grandes ouvertes, hors de tout écran : le jeu du joueur ne les dessine plus, une pièce sur quatre de toute la scène. {@link #attendre} les ramène. */

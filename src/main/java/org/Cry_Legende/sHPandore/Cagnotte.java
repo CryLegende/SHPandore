@@ -381,21 +381,25 @@ final class Cagnotte {
         for (Case c : cases.values()) {
             int rangee = i / g.colonnes, dans = Math.min(g.colonnes, n - rangee * g.colonnes), rang = i;
             Carte carte = new Carte((i % g.colonnes - (dans - 1) / 2.0) * (l + jeu), centre + ((rangees - 1) / 2.0 - rangee) * (h + jeu), l, h, creux, c.lot.sombre());
-            suite.dans(1 + i / 2, carte, carte::naitre);
+            suite.dans(suite.air() + i / 2, carte, carte::naitre);
             Spectacle.Lot lot = futur(c);
             // l'image au milieu de sa niche, ou à gauche de son nombre
             double ny = Largeurs.de(lot.nombre()) * nombre, ecart = g.serree ? (image + 0.03 * k + ny) / 2 : 0, vx = carte.x - (g.serree ? ecart - image / 2 : 0), vy = carte.y + h / 2 - marge - creux / 2;
             double nx = carte.x + (g.serree ? ecart - ny / 2 : 0), nombreY = g.serree ? vy : vy - creux / 2 - entre - 3.5 * nombre, dessous = g.serree ? vy - creux / 2 : nombreY - 3.5 * nombre;
             String nom = nomDe(c);
             List<String> lignes = Largeurs.de(nom) * petit <= place ? List.of(nom) : Nom.pour(nom, place, 1, 1).lignes;
-            List<PleinEcran.Piece> ecrits = lignes.stream().map(m -> plan.texte(Couleurs.composant(lot.teinte() + m), carte.x, vy, RIEN, textes)).toList();
             // le nom est au milieu de ce qui reste dessous
             double premier = (dessous + carte.y - h / 2) / 2 + 4.75 * (lignes.size() - 1) * petit;
+            List<PleinEcran.Piece> ecrits = new ArrayList<>();
+            // déjà à leur place, réduits à rien : partis de l'image, ils traverseraient le nombre
+            for (int m = 0; m < lignes.size(); m++) ecrits.add(plan.texte(Couleurs.composant(lot.teinte() + lignes.get(m)), carte.x, ligne(premier, m, petit), RIEN, textes));
             c.pris = true;
             suite.oublier(c);
             suite.dans(3 + 3 * i, c, () -> {
                 double dx = c.x, dy = c.y, dl = c.large;
                 c.nombre.texte(c.nx, c.y, RIEN, textes, 3);
+                // caché, il rejoint sa place bien avant de s'y montrer
+                suite.dans(4, c, () -> c.nombre.texte(nx, nombreY, RIEN, textes, 0));
                 c.carreau(c.x, RIEN, lots, 3);
                 for (int q = 1; q <= 4; q++) {
                     double u = Allure.douce(q / 4.0), s = Math.sin(Math.PI * q / 4.0);
@@ -442,12 +446,15 @@ final class Cagnotte {
         suite.dans(4, c, () -> c.nombre.texte(nx, ny, gros, textes, 3));
         if (valeur(l.nombre()) >= 0) defiler(c, "0", l.nombre(), 12);
         for (int i = 0; i < mots.size(); i++) {
-            double y = premier - 9.5 * i * petit;
+            double y = ligne(premier, i, petit);
             PleinEcran.Piece t = mots.get(i);
-            // à sa place dès maintenant, réduit à rien : parti de l'image, il traverserait le nombre
-            t.texte(x, y, RIEN, textes, 0);
             suite.dans(1, c, () -> t.texte(x, y, petit, textes, 4));
         }
+    }
+
+    /** La hauteur de cette ligne d'un nom. */
+    private static double ligne(double premier, int i, double point) {
+        return premier - 9.5 * i * point;
     }
 
     /** Il se tourne d'un côté puis de l'autre, en quatre secondes, jamais de profil : une image plate n'y serait plus qu'un trait. */
@@ -499,7 +506,7 @@ final class Cagnotte {
         for (Spectacle.Lot l : perdus) total += ICONE + COLLE + Largeurs.de(l.nombre()) * NOMBRE + ENTRE;
         double f = Math.min(1, AU_PLUS / Math.max(0.1, total)) * k, x = -total * f / 2, large = total * f + 0.07 * k, h = HAUT * k;
         PleinEcran.Piece b = plan.rectangle(0, haut, RIEN, RIEN, 0, lots + DERRIERE + 0.004, 0xFF43325F), p = plan.rectangle(0, haut, RIEN, RIEN, 0, lots + DERRIERE, 0xFF21172F);
-        suite.dans(1, this, () -> {
+        suite.dans(suite.air(), this, () -> {
             b.rectangle(0, haut, large + EPAIS * k, h + EPAIS * k, 0, lots + DERRIERE + 0.004, 4);
             p.rectangle(0, haut, large, h, 0, lots + DERRIERE, 4);
         });
@@ -508,7 +515,7 @@ final class Cagnotte {
             PleinEcran.Piece o = plan.objet(SpigotConversionUtil.fromBukkitItemStack(l.objet()), 0, haut, RIEN, lots, Allure.tour(l.objet(), 0, ox, haut)), t = plan.texte(Component.text(l.nombre(), TextColor.color(0x9A92A6)), 0, haut, RIEN, textes);
             PleinEcran.Piece q = l.sombre() ? plan.rectangle(0, haut, RIEN, RIEN, 0, lots + DERRIERE - 0.008, CLAIR_PERDU) : null;
             o.clarte(10);
-            suite.dans(1, this, () -> {
+            suite.dans(suite.air(), this, () -> {
                 if (q != null) q.rectangle(ox, haut, ICONE * f * CARREAU, ICONE * f * CARREAU, 0, lots + DERRIERE - 0.008, 4);
                 o.objet(ox, haut, ICONE * f * Case.gros(l), lots, null, 4);
                 t.texte(tx, haut, NOMBRE * f, textes, 4);

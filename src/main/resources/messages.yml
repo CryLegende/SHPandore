@@ -50,6 +50,8 @@ commande:
   remise-encore-refusee: "&7&l« &6&lSH &8&l» &7Remise &6{numero} &7: une commande est encore refusée, la console dit laquelle. Ce qui manque à &6{joueur} &7reste noté."
 
 ouverture:
+  # Une animation plein écran (une box, ses gains) est encore à l'écran.
+  ecran-pris: "&7&l« &e&lSH &8&l» &7Attendez la fin de l'animation, puis tapez &e[/pandore]&7."
   pas-pret: "&7&l« &c&lSH &8&l» &7La Boîte de Pandore se charge, réessayez dans un instant."
   # {heure} (« minuit », « 18 h 30 ») {temps}
   attente: "&7&l« &c&lSH &8&l» &7La &6Boîte de Pandore &7rouvre à &c{heure}&7, dans &c{temps}&7."
@@ -64,6 +66,9 @@ partie:
 
   # L'écran a été coupé (téléportation, mort) : la partie attend le joueur.
   interrompue: "&7&l« &e&lSH &8&l» &7Votre partie de &6Boîte de Pandore &7vous attend, avec ses gains : &e[/pandore]"
+
+  # Le plein écran n'a pas pu se charger à temps (chargement-secondes de config.yml) : la partie continue dans le menu.
+  connexion-lente: "&7&l« &e&lSH &8&l» &7Votre connexion est trop lente pour le plein écran, la &6Boîte de Pandore &7s'ouvre dans son menu."
 
 # Ce qui s'écrit pendant une partie en plein écran.
 plein-ecran:

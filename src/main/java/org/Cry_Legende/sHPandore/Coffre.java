@@ -112,7 +112,8 @@ final class Coffre {
         }
         if (envol >= 0) {
             envol++;
-            aller(SOCLE - 0.10 * Math.sin(Math.min(1, envol / 2.0) * Math.PI) + (HAUT - SOCLE) * Allure.lourde((envol - 1) / 4.5), 1);
+            if (!suite.fragile) aller(SOCLE - 0.10 * Math.sin(Math.min(1, envol / 2.0) * Math.PI) + (HAUT - SOCLE) * Allure.lourde((envol - 1) / 4.5), 1);
+            else if (envol == 1) aller(HAUT, 6);
             if (envol > 6) {
                 envol = -1;
                 aller(AILLEURS, 0);
@@ -120,10 +121,15 @@ final class Coffre {
             }
         } else if (chute >= 0) {
             chute++;
-            if (chute <= 6) aller(SOCLE + (HAUT - SOCLE) * (1 - Allure.lourde(chute / 6.0)), 1);
+            if (suite.fragile) {
+                if (chute == 1) {
+                    aller(HAUT, 0);
+                    aller(SOCLE, 6);
+                }
+            } else if (chute <= 6) aller(SOCLE + (HAUT - SOCLE) * (1 - Allure.lourde(chute / 6.0)), 1);
             else if (chute <= 10) aller(SOCLE + 0.13 * Math.sin((chute - 6) / 4.0 * Math.PI), 1);
             touche = chute == 6;
-            if (touche) {
+            if (touche && !suite.lente) {
                 // le choc : il s'écrase un instant, puis rebondit
                 acteur.ecraser(0.90, 1.05, 1);
                 suite.dans(1, this, () -> acteur.ecraser(1, 1, 2));
@@ -162,6 +168,7 @@ final class Coffre {
         leve = oui;
         aller(SOCLE + (oui ? 0.17 : 0), oui ? 3 : 4);
         acteur.contour(oui ? DORE : -1);
+        if (suite.lente && oui) return;
         lueur(oui ? 1 : 0, VIOLET, 3);
         incliner(oui ? -4 : 0, 3);
     }
@@ -171,8 +178,10 @@ final class Coffre {
         incliner(0, 1);
         acteur.contour(0xFFFFFF);
         suite.dans(3, this, () -> acteur.contour(-1));
-        acteur.ecraser(0.94, 1.03, 1);
-        suite.dans(1, this, () -> acteur.ecraser(1, 1, 3));
+        if (!suite.lente) {
+            acteur.ecraser(0.94, 1.03, 1);
+            suite.dans(1, this, () -> acteur.ecraser(1, 1, 3));
+        }
         double la = y;
         groupe.aller(x, la - 0.05, z, 1);
         suite.dans(1, this, () -> groupe.aller(x, la + 0.06, z, 2));
@@ -181,6 +190,7 @@ final class Coffre {
 
     /** Un battement de coeur : le couvercle se soulève à peine. */
     void battre() {
+        if (suite.lente) return;
         incliner(-3.5, 1);
         suite.dans(1, this, () -> incliner(0, 3));
     }
@@ -287,9 +297,9 @@ final class Coffre {
         voulue = n;
         int de = clarte;
         suite.oublier(lumiere);
-        for (int i = 1; i <= 3; i++) {
+        for (int i = suite.lente ? 3 : 1; i <= 3; i++) {
             int a = Math.round(de + (n - de) * i / 3f);
-            suite.dans(i - 1, lumiere, () -> {
+            suite.dans(suite.lente ? 0 : i - 1, lumiere, () -> {
                 clarte = a;
                 acteur.clarte(a);
                 pied(a);

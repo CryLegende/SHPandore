@@ -127,6 +127,8 @@ plein-ecran:
     "16-60": 42
   # Ticks pendant lesquels un lot gagné reste devant le joueur avant de rejoindre sa cagnotte. Un clic passe l'attente.
   affichage-ticks: 40
+  # Secondes laissées au temple pour arriver chez le joueur. Passé ce temps, sa connexion est trop lente : la partie s'ouvre dans le menu à cases.
+  chargement-secondes: 10
   # Sons par moment, joués ensemble : « nom volume hauteur ». Une liste vide : aucun son. La scène change elle-même la hauteur de ceux qui se
   # suivent (les crans du sceau, les coffrets qui se posent, les lots du bilan).
   sons:

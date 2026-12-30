@@ -32,14 +32,16 @@ import java.util.function.IntConsumer;
 final class ScenePandore implements Scene, Spectacle {
 
     /** Ce que la scène demande au jeu. */
-    record Jeu(IntConsumer choisir, Runnable suivant, Runnable partir, Runnable perdu) {
+    record Jeu(IntConsumer choisir, Runnable suivant, Runnable partir, Runnable perdu, Runnable renoncer) {
     }
 
     record Modeles(Modele coffre, Modele socle, Modele vasque, Modele mal, Modele sceau) {
     }
 
-    /** Sa première partie : les portes restent fermées un instant de plus, le temps que son jeu télécharge les images. En pas. */
-    private static final int TELECHARGE = 6;
+    /** Sa première partie : les portes restent fermées un instant de plus, le temps que son jeu télécharge les images, de ce poids en tout. En pas, et en octets. */
+    private static final int TELECHARGE = 6, IMAGES = 80_000;
+    /** Quand elle a commencé, en vrai temps : sur une ligne trop lente, elle s'arrête souvent. */
+    private final long depart = System.nanoTime();
 
     private enum Etat {ENTREE, VOYAGE, ARRIVEE, CHOIX, SUSPENSE, GAGNE, PERDU, BILAN, SORTIE}
 
@@ -74,7 +76,10 @@ final class ScenePandore implements Scene, Spectacle {
     private Portes devant, dedans;
     private Decor.Acteur sceau;
     private List<PleinEcran.Piece> images = List.of();
-    private final int attente;
+    private final boolean premiere;
+    /** Pas passés devant les portes fermées, le temps que tout arrive chez lui. */
+    private int attente;
+    private boolean pret;
     private final Coffre[] coffres = new Coffre[4];
     private final List<Decor.Image> poussiere = new ArrayList<>();
     private final List<Mal> maux = new ArrayList<>();
@@ -84,6 +89,9 @@ final class ScenePandore implements Scene, Spectacle {
     private Fleche fleche;
     private Cagnotte cagnotte;
 
+    /** Ce qui couvre l'écran l'a fait chez lui aussi. */
+    private PleinEcran.Repere couvert;
+    private boolean retenu;
     private Etat etat = Etat.ENTREE;
     private int t, d;
     private boolean neuf;
@@ -163,6 +171,12 @@ final class ScenePandore implements Scene, Spectacle {
             return t;
         }
 
+        /** Son noir disparaît d'un coup, un voile ne change qu'au tick suivant : il reste devant jusqu'à ce que l'autre soit là. */
+        void refermer() {
+            machoire.retirer();
+            gueule.retirer();
+        }
+
         /** De combien sa mâchoire est descendue, et la largeur de sa gueule. Le noir est posé sur celui de son visage, la mâchoire dessous ; tout avance avec la tête. */
         private void bouche(double[] p, double ouverte, double large, int ticks) {
             double z = p[2] + p[3] * DEVANT, haut = 0.125 + ouverte;
@@ -179,10 +193,6 @@ final class ScenePandore implements Scene, Spectacle {
                 }
                 if (age == quand[2]) bouche(trajet[3], 0.10, 0.27, durees[2]);
                 if (age == quand[3]) bouche(trajet[4], BEANTE, 0.60, durees[3]);
-                if (age == fin) {
-                    machoire.retirer();
-                    gueule.retirer();
-                }
             }
             // au bout, hors de l'image : il disparaît, sinon il y reviendrait quand la vue recule
             if (age == fin) {
@@ -202,7 +212,7 @@ final class ScenePandore implements Scene, Spectacle {
 
     /** @param premiere son jeu n'a pas encore vu les modèles depuis le démarrage du serveur */
     ScenePandore(Reglages.PleinEcran reglages, Textes textes, Modeles modeles, Jeu jeu, Palier depart, boolean premiere) {
-        attente = premiere ? TELECHARGE : 0;
+        this.premiere = premiere;
         pointeur.poser(0, -0.32);
         this.reglages = reglages;
         this.textes = textes;
@@ -244,6 +254,11 @@ final class ScenePandore implements Scene, Spectacle {
     }
 
     @Override
+    public boolean suitLaConnexion() {
+        return true;
+    }
+
+    @Override
     public int auPlus() {
         // vingt minutes : une partie laissée là rend l'écran, elle se reprend avec /pandore
         return 24_000;
@@ -254,8 +269,19 @@ final class ScenePandore implements Scene, Spectacle {
     @Override
     public boolean pas(PleinEcran ecran, int pas) {
         e = ecran;
-        // les portes viennent de claquer : rien ne bouge pendant l'attente, puis tout reprend où c'en était
-        if (pas > ATTEND && pas <= ATTEND + attente) return true;
+        // les portes viennent de claquer : elles restent fermées tant que le temple n'est pas arrivé chez lui, puis tout reprend où c'en était
+        if (pas > ATTEND && !pret) {
+            attente = pas - ATTEND - 1;
+            // arrivé trop tard, il aurait autant de mal pour la suite
+            if (tropTard()) return renoncer();
+            pret = e.charge() && attente >= telecharge();
+            if (!pret) {
+                patienter();
+                return true;
+            }
+        }
+        suite.lente = e.lente();
+        suite.fragile = e.fragile();
         t = pas > ATTEND ? pas - attente : pas;
         for (Runnable r; (r = ordres.poll()) != null; ) r.run();
         suite.avancer(t);
@@ -271,9 +297,10 @@ final class ScenePandore implements Scene, Spectacle {
             case BILAN -> bilan();
             case SORTIE -> sortie();
         }
-        // un état commence toujours par son pas 0
-        if (!neuf) d++;
-        if (temple != null && t > CHOC && !rendu) {
+        // un état commence toujours par son pas 0, et reste au même tant que son jeu n'a pas vu ce qu'il fallait
+        if (!neuf && !retenu) d++;
+        retenu = false;
+        if (pret && !rendu) {
             temple.vivre(t);
             if (t % 52 == 0 && etat != Etat.PERDU && etat != Etat.SORTIE) son("ambiance");
             for (int i = 0; i < 4; i++) {
@@ -284,6 +311,38 @@ final class ScenePandore implements Scene, Spectacle {
             camera();
         }
         return !fini;
+    }
+
+    /** Le temple n'est toujours pas là : sa connexion ne suit vraiment pas, la partie passe dans le menu. */
+    private boolean tropTard() {
+        return System.nanoTime() - depart > reglages.chargement() * 1_000_000_000L;
+    }
+
+    private boolean renoncer() {
+        e.joueur.getServer().getLogger().info("[SHPandore] " + e.joueur.getName() + " : plein écran abandonné, connexion trop lente (" + e.connexion() + ")");
+        jeu.renoncer.run();
+        return false;
+    }
+
+    /** Sa connexion ne répond plus. Pendant le chargement, la partie passe dans le menu ; ensuite, elle attend le joueur. */
+    @Override
+    public boolean patiente(long depuis) {
+        return !pret && tropTard() ? renoncer() : depuis < 20_000;
+    }
+
+    /** Pas qu'il faut à son jeu pour aller chercher les images : une petite connexion en demande plus. */
+    private int telecharge() {
+        return !premiere ? 0 : TELECHARGE + (e.debit() == 0 ? 0 : (int) Math.min(40, IMAGES / e.debit() * 20));
+    }
+
+    /** Une petite connexion : un coeur bat derrière les portes, et l'or luit à leur joint. Une bonne n'a pas le temps de le voir. */
+    private void patienter() {
+        int n = attente % 20;
+        if (n == 7) {
+            son("hesite");
+            devant.luire(true, 2);
+        }
+        if (n == 9) devant.luire(false, 8);
     }
 
     private void aller(Etat suivant) {
@@ -348,22 +407,20 @@ final class ScenePandore implements Scene, Spectacle {
         }
         if (t == CHOC) cogner(devant);
         if (t == CHOC + 1) e.ouvrir();
-        // le temple naît pendant leur course, un seul ordre que rien n'arrête : il pèse deux cents kilo-octets, et tout ce qui le suit attend derrière lui
-        if (t == DEPART + 1) {
+        // le temple se charge derrière elles, à la vitesse de sa connexion : il pèse cent kilo-octets, et ce qui se joue devant ne l'attend pas
+        if (t == DEPART + 1) e.enFond(() -> {
+            // les images d'abord : son jeu va les chercher pendant que le reste arrive
+            images = e.charger(modeles.sceau(), modeles.coffre(), modeles.socle(), modeles.vasque(), modeles.mal());
             plan = e.nouveauCiel(0, Temple.PLONGEE);
             decor = plan.decor(Temple.OEIL, Temple.RECUL);
             temple = new Temple(decor);
             eclats = new Eclats(decor, suite);
-            images = e.charger(modeles.sceau(), modeles.coffre(), modeles.socle(), modeles.vasque(), modeles.mal());
             sceau = decor.fixe.acteur(modeles.sceau(), 0, 0, 0, 0.001, 0);
-        }
-        if (t > DEPART && t <= DEPART + 5) temple.naitre(t - DEPART - 1, modeles.vasque());
-        if (t == DEPART + 3 || t == DEPART + 4) for (int i = 0, n = (t - DEPART - 3) * 2; i < 2; i++) coffres[n + i] = new Coffre(decor, suite, n + i, modeles.coffre(), modeles.socle());
-        if (t == DEPART + 6) {
+            temple.naitre(modeles.vasque(), salle(palier.numero()), palier.sansPiege());
+            for (int i = 0; i < 4; i++) coffres[i] = new Coffre(decor, suite, i, modeles.coffre(), modeles.socle());
             dedans = new Portes(plan, true);
             affichage();
-            temple.salle(salle(palier.numero()), 0);
-        }
+        });
         if (t == JOINTES) e.regarder(plan);
         // le sceau est lancé d'en bas, comme par la main du joueur : né sous l'écran, il monte, passe un peu haut et s'écrase au milieu des portes
         if (t == JOINTES - 2) placerSceau(SCEAU, 0, -2.60, 0.100, 0);
@@ -415,10 +472,10 @@ final class ScenePandore implements Scene, Spectacle {
     private void affichage() {
         voile = plan.rectangle(0, 0, 9, 5, 0, VOILE, 0);
         brume = plan.rectangle(0, 0, 9, 5, 0, BRUME, 0);
-        titre = new Ecriteau(plan, suite, TITRES);
-        total = new Ecriteau(plan, suite, TEXTES);
-        sous = new Ecriteau(plan, suite, TEXTES);
-        nom = new Ecriteau(plan, suite, TEXTES - 0.004);
+        titre = new Ecriteau(plan, suite, TITRES, 0, TITRE_Y * k());
+        total = new Ecriteau(plan, suite, TEXTES, 0.45 * k(), TITRE_Y * k());
+        sous = new Ecriteau(plan, suite, TEXTES, 0, SOUS_Y * k());
+        nom = new Ecriteau(plan, suite, TEXTES - 0.004, 0, CAGNOTTE_Y * k());
         bouton = new Bouton(plan, suite, BOUTON_Y * k(), BOUTON * k(), TEXTES);
         cagnotte = new Cagnotte(plan, suite, textes.texte("plein-ecran.cagnotte"), CAGNOTTE_Y * k(), k(), LOTS, TEXTES, part -> son("compte", 1 + part));
         fleche = new Fleche(plan, objet(new org.bukkit.inventory.ItemStack(Material.SPECTRAL_ARROW)), 0.108 * k(), CURSEUR);
@@ -465,26 +522,28 @@ final class ScenePandore implements Scene, Spectacle {
             son("voyage");
             cagnotte.cacher(3);
             parcouru = 0;
-            // nés d'avance et invisibles : le tourbillon, et le noir qui le double
+            // nés d'avance et effacés, déjà exactement sur les carreaux de la porte telle qu'on la verra quand ils s'écriront : le tourbillon, et le noir qui le double
             for (int i = 0; i < 8; i++) motif.add(plan.texture("black_concrete", 0, 0, 0.000001, 0.000001, PENCHE, MOTIF, 0));
             for (PleinEcran.Piece p : motif) p.texte(Component.text(" "));
+            motif(RESTE, 0);
         }
         if (d < ELAN.length) {
             parcouru += ELAN[d];
             camZ = Temple.JUSQU_A_LA_PORTE * (1 - Math.exp(-parcouru));
             camY = (DEVANT_LA_PORTE - Temple.OEIL) * camZ / Temple.JUSQU_A_LA_PORTE;
-            if (d == RELAIS) relais = Temple.JUSQU_A_LA_PORTE - camZ;
         }
-        // il attend, effacé, exactement sur les carreaux de la porte telle qu'on la verra à cet instant, puis s'écrit d'un coup et continue à la même allure
-        if (d == PLEIN - 1) motif(relais, 0);
+        // il s'écrit d'un coup et continue à la même allure
         if (d == PLEIN) {
             for (int i = 0; i < 8; i++) motif.get(i).texte(i < 4 ? PleinEcran.Plan.texture("nether_portal", 0xFFFFFF) : PleinEcran.Plan.texture("black_concrete", 0x606060));
-            motif(relais * 0.607, 2);
+            motif(RESTE * 0.607, 2);
         }
         if (d == PASSE) {
-            motif(relais * 0.440, FONDU - PASSE);
+            motif(RESTE * 0.440, FONDU - PASSE);
             brume.fond(Allure.voile(0, VIOLET), 0);
-            suite.dans(1, brume, () -> brume.fond(Allure.voile(1, VIOLET), 3));
+            suite.dans(1, brume, () -> {
+                brume.fond(Allure.voile(1, VIOLET), 3);
+                couvert = e.repere();
+            });
             temple.salle(salle(palier.numero()), 0);
             temple.calme(palier.sansPiege(), null);
             allumer(0);
@@ -499,6 +558,10 @@ final class ScenePandore implements Scene, Spectacle {
         }
         // pleine depuis un pas, et encore un pas après : une pièce retirée disparaît tout de suite, un voile ne change qu'au pas suivant, et la salle se verrait une image
         if (d == FONDU - 1) {
+            if (couvert.depuis() < 3) {
+                retenu = true;
+                return;
+            }
             motif.forEach(PleinEcran.Piece::retirer);
             motif.clear();
         }
@@ -524,7 +587,8 @@ final class ScenePandore implements Scene, Spectacle {
         }
     }
 
-    private double relais;
+    /** À quelle distance de la porte est la caméra au pas du relais. */
+    private static final double RESTE = Temple.JUSQU_A_LA_PORTE * Math.exp(-java.util.Arrays.stream(ELAN).limit(RELAIS + 1).sum());
 
     /**
      * Quatre carreaux par couche, là où l'on verrait ceux du milieu et du bas de la porte à cette distance : penchés comme elle, puisque la vue plonge. Une couche plus
@@ -782,7 +846,7 @@ final class ScenePandore implements Scene, Spectacle {
             }
         }
         // il part du fond du coffret, deux pas après le couvercle, et n'a son contour qu'une fois dehors
-        if (d == 2) lot = decor.fixe.objet(objet(gain.objet()), bx, by, bz, 0.20);
+        if (d == (suite.fragile ? 0 : 2)) lot = decor.fixe.objet(objet(gain.objet()), bx, by, bz, 0.20);
         if (d == 3) {
             if (CUBES[rare] > 0) eclats.jaillir(bx, by + 0.30, bz, 0.5, CUBES[rare], gain.couleur(), rare == 3 ? 1.2 : 1);
             if (rare == 3) temple.flammes(1.6, 6);
@@ -797,9 +861,11 @@ final class ScenePandore implements Scene, Spectacle {
         }
         if (d == 4 && rare >= 2) temple.courir(suite, gain.couleur());
         // tout droit d'abord, jusqu'à passer le rebord, puis vers le joueur
-        if (d >= 3 && d <= 13 && d % 2 == 1) {
-            double haut = Allure.elan((d - 1) / 9.0), m = Allure.douce((d - 5) / 8.0);
-            lot.aller(Allure.entre(bx, hx, m), Allure.entre(by, hy, haut), Allure.entre(bz, hz, m), taille * (0.30 + 0.70 * Allure.elan((d - 1) / 12.0)), Allure.tour(gain.objet(), 0), 2);
+        if (d >= 3 && d <= 13 && (suite.fragile ? d == 3 || d == 8 : d % 2 == 1)) {
+            // sur une ligne fragile, deux longs mouvements au lieu de six petits
+            int n = suite.fragile ? 5 : 2, fait = suite.fragile ? d + 5 : d;
+            double haut = Allure.elan((fait - 1) / 9.0), m = Allure.douce((fait - 5) / 8.0);
+            lot.aller(Allure.entre(bx, hx, m), Allure.entre(by, hy, haut), Allure.entre(bz, hz, m), taille * (0.30 + 0.70 * Allure.elan((fait - 1) / 12.0)), Allure.tour(gain.objet(), 0), n);
         }
         // une cage à trous aurait un contour autour de chaque trou
         if (d == 6 && gain.objet().getType() != Material.SPAWNER) lot.contour(gain.couleur());
@@ -849,9 +915,10 @@ final class ScenePandore implements Scene, Spectacle {
             // il rejoint sa case en cloche ; la caméra ne recule qu'une fois qu'il est parti
             cadrer(0, 0, 0);
             Cagnotte.Place a = cagnotte.place(gain.id());
-            for (int q = 1; q <= 4; q++) {
+            int saut = suite.fragile ? 2 : 1;
+            for (int q = saut; q <= 4; q += saut) {
                 double u = q / 4.0, x = Allure.entre(de[0], a.x(), Allure.douce(u)), y = Allure.entre(de[1], a.y(), u * u) + 0.10 * Math.sin(Math.PI * u), g = Allure.entre(grand, a.large() * 1.35, Allure.douce(u));
-                suite.dans(2 * (q - 1), vol, () -> vol.objet(x, y, g, VOL, null, 2));
+                suite.dans(2 * (q - saut), vol, () -> vol.objet(x, y, g, VOL, null, 2 * saut));
             }
             suite.dans(1, lot, lot::retirer);
             suite.dans(8, vol, () -> {
@@ -931,11 +998,18 @@ final class ScenePandore implements Scene, Spectacle {
         // il est sur lui : tout devient noir, le temps d'un claquement de mâchoires, puis on voit les voleurs à l'œuvre
         if (d == 19 + AVALE) {
             voile.fond(Allure.voile(1, 0x080104), 0);
-            suite.dans(2, voile, () -> {
-                voile.fond(0, 5);
-                cagnotte.montrer(3);
-            });
+            couvert = e.repere();
             son("avale");
+        }
+        // le noir est là chez lui aussi : la gueule s'en va derrière, et il se dissipe
+        if (d == 19 + AVALE + 2) {
+            if (couvert.depuis() < 1) {
+                retenu = true;
+                return;
+            }
+            maux.getFirst().refermer();
+            voile.fond(0, 5);
+            cagnotte.montrer(3);
         }
         if (d >= 19 && d < noir && d % 5 == 0) secousse = Math.max(secousse, 0.05);
         if (d == noir) {
@@ -1069,11 +1143,20 @@ final class ScenePandore implements Scene, Spectacle {
             fleche.cacher();
             suite.oublier(dedans);
             dedans.attendre();
-            suite.dans(DEPART, dedans, () -> dedans.claquer(CLAQUE));
+            suite.dans(DEPART, dedans, () -> {
+                dedans.claquer(CLAQUE);
+                couvert = e.repere();
+            });
         }
         if (d == CHOC) cogner(dedans);
         // jointes des deux côtés : c'est là que la vue revient au monde
-        if (d == JOINTES) e.regarder(e.sol);
+        if (d == JOINTES) {
+            if (couvert.depuis() < CLAQUE) {
+                retenu = true;
+                return;
+            }
+            e.regarder(e.sol);
+        }
         // dès qu'elles s'ouvrent sur le monde, sa main, sa barre d'objets et ses mouvements lui sont rendus
         if (d == JOINTES + 2) {
             e.rendre();
