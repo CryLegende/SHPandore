@@ -99,7 +99,7 @@ plein-ecran:
   # Devant les lots déjà gagnés.
   cagnotte: "&7Cagnotte"
   # Au premier palier, à la place de la cagnotte.
-  aide: "&7Visez un coffre, puis &6cliquez"
+  aide: "&7Choisissez un coffre à la souris, puis &6cliquez"
   quitter: "&7Quitter"
   repartir: "&aRepartir avec vos gains"
   perdu: "&c&lCoffre piégé"

@@ -111,13 +111,14 @@ jeu:
     # Ticks pendant lesquels une victoire reste affichée avant le palier suivant (le joueur peut cliquer pour passer).
     affichage-ticks: 100
 
-# La partie en plein écran : quatre coffrets en 3D dans un temple, visés à la souris. Demande packetevents. Un joueur Bedrock ou dont le jeu
+# La partie en plein écran : quatre coffrets en 3D dans un temple, choisis à la souris. Demande packetevents. Un joueur Bedrock ou dont le jeu
 # est plus ancien que la 1.21.9 garde le menu à cases (section « menu »).
 plein-ecran:
   actif: true
-  # Taille des textes, de la cagnotte et du curseur, de 0.6 à 1.1.
+  # Taille des textes, de la cagnotte et de la flèche, de 0.6 à 1.1.
   taille: 1.0
-  # Vitesse du curseur. 1 : celle du regard en jeu, qui suit déjà la sensibilité choisie par le joueur.
+  # La flèche saute d'un coffret à l'autre, et sur le bouton du bas, dans le sens où le joueur pousse sa souris. Ce nombre dit quelle poussée suffit, de
+  # 0.3 (une longue) à 4 (une toute petite). Un coup sec fait un seul saut, un long mouvement en fait plusieurs.
   souris: 1.2
   # Ticks (20 par seconde) entre le clic sur un coffret et son ouverture, par palier ou tranche de paliers : plus on monte, plus on retient son souffle. Un
   # palier sans piège n'en prend jamais plus de 12. Un clic passe l'attente. Un seul nombre (« suspense-ticks: 30 ») : le même à tous les paliers.

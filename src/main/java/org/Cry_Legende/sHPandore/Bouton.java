@@ -19,6 +19,8 @@ final class Bouton {
 
     private static final int PLAQUE = 0xEE261448, FILET = 0xFFC08F2C, FILET_VISE = 0xFFFFE08A;
     private static final double MARGE = 0.030, EPAIS = 0.0042;
+    /** De combien il grossit quand la flèche est dessus. */
+    private static final double VISE = 1.06;
 
     private final Suite suite;
     private final double y, point, loin;
@@ -54,7 +56,7 @@ final class Bouton {
         if (!la) return;
         suite.oublier(this);
         habiller(oui);
-        poser(oui ? 1.06 : 1, 2);
+        poser(oui ? VISE : 1, 2);
     }
 
     void cacher() {
@@ -64,8 +66,9 @@ final class Bouton {
         poser(0.000001, 3);
     }
 
-    boolean contient(double px, double py) {
-        return la && Math.abs(px) < large / 2 + 0.03 && Math.abs(py - y) < haut() / 2 + 0.014;
+    /** Son bord droit, une fois visé : la pointe de la flèche s'y pose sans toucher la dernière lettre. */
+    double bout() {
+        return large / 2 * VISE - 0.004;
     }
 
     private double haut() {
