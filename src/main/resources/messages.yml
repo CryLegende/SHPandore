@@ -68,7 +68,7 @@ partie:
   interrompue: "&7&l« &e&lSH &8&l» &7Votre partie de &6Boîte de Pandore &7vous attend, avec ses gains : &e[/pandore]"
 
   # Le plein écran n'a pas pu se charger à temps (chargement-secondes de config.yml) : la partie continue dans le menu.
-  connexion-lente: "&7&l« &e&lSH &8&l» &7Votre connexion est trop lente pour le plein écran, la &6Boîte de Pandore &7s'ouvre dans son menu."
+  connexion-lente: "&7&l« &e&lSH &8&l» &7Connexion trop lente : la partie s'ouvre dans le &6menu&7."
 
 # Ce qui s'écrit pendant une partie en plein écran.
 plein-ecran:

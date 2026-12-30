@@ -280,10 +280,13 @@ final class ScenePandore implements Scene, Spectacle {
                 return true;
             }
         }
-        suite.lente = e.lente();
-        suite.fragile = e.fragile();
         t = pas > ATTEND ? pas - attente : pas;
         for (Runnable r; (r = ordres.poll()) != null; ) r.run();
+        // jamais au milieu d'un état : la moitié d'un geste jouée d'une façon et le reste d'une autre, il lui manquerait un morceau
+        if (d == 0 || etat == Etat.ENTREE || etat == Etat.CHOIX) {
+            suite.lente = e.lente();
+            suite.fragile = e.fragile();
+        }
         suite.avancer(t);
         neuf = false;
         switch (etat) {

@@ -35,6 +35,8 @@ final class Coffre {
     private int geste = -1, chute = -1, envol = -1, attente;
     private int[] poses = SAUT;
     private boolean leve;
+    /** Sa chute ou son envol part en un seul long mouvement : décidé à son premier pas, sa connexion peut changer d'avis en route. {@code debute} : rien n'est encore parti. */
+    private boolean trait, debute;
 
     Coffre(Decor d, Suite suite, int i, Modele coffre, Modele socle) {
         rang = i;
@@ -75,6 +77,7 @@ final class Coffre {
         envol = -1;
         chute = 0;
         attente = 0;
+        debute = true;
     }
 
     /** Le joueur n'attend pas : il se pose tout de suite. Faux : il y était déjà. */
@@ -82,6 +85,8 @@ final class Coffre {
         if (chute < 0 || chute >= 4) return false;
         attente = 0;
         chute = 4;
+        // déjà lancé d'un seul mouvement : il finit plus vite
+        if (trait && !debute) aller(SOCLE, 2);
         return true;
     }
 
@@ -100,6 +105,7 @@ final class Coffre {
         }
         ouvert = false;
         envol = 0;
+        debute = true;
         this.attente = attente;
     }
 
@@ -112,8 +118,8 @@ final class Coffre {
         }
         if (envol >= 0) {
             envol++;
-            if (!suite.fragile) aller(SOCLE - 0.10 * Math.sin(Math.min(1, envol / 2.0) * Math.PI) + (HAUT - SOCLE) * Allure.lourde((envol - 1) / 4.5), 1);
-            else if (envol == 1) aller(HAUT, 6);
+            if (debuter()) aller(HAUT, 6);
+            if (!trait) aller(SOCLE - 0.10 * Math.sin(Math.min(1, envol / 2.0) * Math.PI) + (HAUT - SOCLE) * Allure.lourde((envol - 1) / 4.5), 1);
             if (envol > 6) {
                 envol = -1;
                 aller(AILLEURS, 0);
@@ -121,11 +127,13 @@ final class Coffre {
             }
         } else if (chute >= 0) {
             chute++;
-            if (suite.fragile) {
-                if (chute == 1) {
-                    aller(HAUT, 0);
-                    aller(SOCLE, 6);
-                }
+            if (debuter()) {
+                // pressé par un clic, il commence sa chute à la fin : il ne lui reste que deux pas
+                aller(HAUT, 0);
+                aller(SOCLE, 7 - chute);
+            }
+            if (trait) {
+                // il est déjà en route
             } else if (chute <= 6) aller(SOCLE + (HAUT - SOCLE) * (1 - Allure.lourde(chute / 6.0)), 1);
             else if (chute <= 10) aller(SOCLE + 0.13 * Math.sin((chute - 6) / 4.0 * Math.PI), 1);
             touche = chute == 6;
@@ -140,6 +148,14 @@ final class Coffre {
         } else if (!leve && !ouvert && y < SOCLE + 0.5) attendre(t);
         if (geste >= 0) ouvrir();
         return touche;
+    }
+
+    /** Au premier pas d'une chute ou d'un envol : comment il se fera. Vrai : d'un seul mouvement, à donner maintenant. */
+    private boolean debuter() {
+        if (!debute) return false;
+        debute = false;
+        trait = suite.fragile;
+        return trait;
     }
 
     /**
