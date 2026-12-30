@@ -110,6 +110,8 @@ final class ScenePandore implements Scene, Spectacle {
     private Pointeur pointeur;
     /** Il a déjà fait sauter le curseur ou ouvert un coffret : il sait ce que fait un clic. */
     private boolean saitChoisir;
+    /** « Cliquez pour continuer » est à l'écran, et le curseur l'y rejoint dès que la vue ne bouge plus. */
+    private boolean invite;
     /** {@code coup} : un choc net, vers le bas, qui remonte et s'éteint. {@code secousse} : un tremblement. */
     private double camX, camY, camZ, versX, versY, versZ, secousse, coup;
     /** L'écran lui est déjà rendu : il ne reste que les portes, qui finissent de s'ouvrir. */
@@ -317,6 +319,7 @@ final class ScenePandore implements Scene, Spectacle {
             }
             cagnotte.balancer(t);
             camera();
+            rejoindre();
         }
         return !fini;
     }
@@ -758,8 +761,7 @@ final class ScenePandore implements Scene, Spectacle {
                 son("clic");
                 if (part) jeu.partir.run();
                 else jeu.choisir.accept(choisi);
-                curseur.cacher();
-                bouton.cacher();
+                congedier();
                 nom.cacher(3);
                 vise = -1;
                 aller(Etat.SUSPENSE);
@@ -774,9 +776,30 @@ final class ScenePandore implements Scene, Spectacle {
         }
     }
 
+    /** Un clic est la seule chose à faire : le bouton est allumé, le curseur attend dessus. */
+    private void inviter() {
+        bouton.montrer(textes.texte("plein-ecran.fermer"), Bouton.Genre.CONTINUER, true);
+        invite = true;
+    }
+
+    /** Le curseur ne suit pas la vue : tant qu'elle glisse, il s'écarterait du bouton. */
+    private void rejoindre() {
+        if (!invite || Math.abs(versX - camX) + Math.abs(versY - camY) + Math.abs(versZ - camZ) > 0.002 || secousse + Math.abs(coup) > 0) return;
+        invite = false;
+        double[] p = place(BAS);
+        curseur.montrer(p[0], p[1]);
+    }
+
+    /** Le bouton s'en va, et le curseur avec lui. */
+    private void congedier() {
+        invite = false;
+        bouton.cacher();
+        curseur.cacher();
+    }
+
     private void montrerBouton() {
         boolean vide = cagnotte.vide();
-        bouton.montrer(textes.texte(vide ? "plein-ecran.quitter" : "plein-ecran.repartir"), vide ? Bouton.Genre.QUITTER : Bouton.Genre.REPARTIR);
+        bouton.montrer(textes.texte(vide ? "plein-ecran.quitter" : "plein-ecran.repartir"), vide ? Bouton.Genre.QUITTER : Bouton.Genre.REPARTIR, false);
         // au tout premier palier, la place de la cagnotte dit quoi faire
         if (vide) {
             nom.montrer(ecrire("  " + textes.texte("plein-ecran.aide") + "  "), 0, CAGNOTTE_Y * k(), AIDE * k());
@@ -905,7 +928,7 @@ final class ScenePandore implements Scene, Spectacle {
         // les autres s'ouvrent après lui, un par un ; le piège seul, en dernier
         int premier = nomme + 8;
         for (int i = ouverts; i < autres.size(); i++) if (d == premier + 2 * i + (resultat.coffres()[autres.get(i)] == null ? 4 : 0)) reveler(autres.get(ouverts++));
-        if (!saitPasser && d == nomme + 10) bouton.montrer(textes.texte("plein-ecran.fermer"), Bouton.Genre.CONTINUER);
+        if (!saitPasser && d == nomme + 10) inviter();
         if (presse && d >= 9 && d < fin - 9) {
             saitPasser = true;
             while (ouverts < autres.size()) reveler(autres.get(ouverts++));
@@ -921,7 +944,7 @@ final class ScenePandore implements Scene, Spectacle {
             lot.contour(-1);
             cagnotte.remplir(resultat.cagnotte(), gain.id(), 4);
             nom.cacher(3);
-            bouton.cacher();
+            congedier();
             taire(3);
             temple.penombre(false, 8);
             if (rare == 3) temple.flammes(1, 8);
@@ -1048,7 +1071,7 @@ final class ScenePandore implements Scene, Spectacle {
             son("reouverture");
             nom.fond(0);
             nom.montrer(ecrire(textes.texte(resultat.rouvre().isEmpty() ? "plein-ecran.reouverture-ouverte" : "plein-ecran.reouverture", "heure", resultat.rouvre())), 0, -0.20 * k(), PHRASE * k() * 0.95);
-            bouton.montrer(textes.texte("plein-ecran.fermer"), Bouton.Genre.CONTINUER);
+            inviter();
         }
         if (d == 330 || presse && d >= noir + 10) {
             jeu.perdu.run();
@@ -1120,7 +1143,7 @@ final class ScenePandore implements Scene, Spectacle {
             cadrer(0, 0.10, 0.80);
             taire(3);
             nom.cacher(3);
-            bouton.cacher();
+            congedier();
         }
         // les piédestaux rentrent dans le sol, l'un après l'autre : la place est libre pour ses gains
         if (d >= 6 && d <= 9) coffres[d - 6].ranger();
@@ -1144,7 +1167,7 @@ final class ScenePandore implements Scene, Spectacle {
         }
         if (videe && (d == 14 || d == 32)) temple.tour(suite, OR, 16);
         if (videe && d == 10 + Ecriteau.CHUTE - RETARD) coup = 0.085;
-        if (d >= 12 && d == montes + 6) bouton.montrer(textes.texte("plein-ecran.fermer"), Bouton.Genre.CONTINUER);
+        if (d >= 12 && d == montes + 6) inviter();
         if (d == 300 || presse && d > 14 && d >= montes) aller(Etat.SORTIE);
     }
 
@@ -1158,8 +1181,7 @@ final class ScenePandore implements Scene, Spectacle {
         if (d == 0) {
             son("portes");
             cadrer(0, 0, 0);
-            bouton.cacher();
-            curseur.cacher();
+            congedier();
             suite.oublier(dedans);
             dedans.attendre();
             suite.dans(DEPART, dedans, () -> {

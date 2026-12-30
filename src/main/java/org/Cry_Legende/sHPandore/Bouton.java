@@ -41,15 +41,16 @@ final class Bouton {
         texte = plan.texte(Component.text(" "), 0, y, 0.000001, loin);
     }
 
-    void montrer(String libelle, Genre g) {
+    /** {@code vise} : le curseur est déjà dessus. */
+    void montrer(String libelle, Genre g, boolean vise) {
         suite.oublier(this);
         ecrit = libelle;
         genre = g;
         la = true;
         large = Largeurs.de(libelle) * point + 2 * MARGE;
-        habiller(false);
+        habiller(vise);
         poser(0.000001, 0);
-        suite.dans(1, this, () -> poser(1, 4));
+        suite.dans(1, this, () -> poser(vise ? VISE : 1, 4));
     }
 
     void viser(boolean oui) {
